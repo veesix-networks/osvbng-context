@@ -108,7 +108,7 @@ Request:
 ```
 {
   "version": 1,
-  "nas_identifier": "osvbng-lab",
+  "nas_identifier": "vbng-lab",
   "policy": "http",
   "username": "DEV-1",
   "access_protocol": "IPOE",              IPOE or PPPOE (the frontend's identity)
@@ -176,7 +176,7 @@ followed); any other 2xx is a failure (the contract says 200).
 {
   "version": 1,
   "event": "start",                       start, interim, stop
-  "nas_identifier": "osvbng-lab",
+  "nas_identifier": "vbng-lab",
   "acct_session_id": "sess-ac-1-0123456789abcdef",
   "policy": "http",
   "username": "DEV-1",                    the accounting username
