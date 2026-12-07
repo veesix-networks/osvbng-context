@@ -54,7 +54,7 @@ Layer 3 runs in two cycles that are not the same rig.
   Is Standing` and returns. A case with a wait over fifteen seconds
   by design carries `[Tags]    slow`.
 - **Release, nightly on main and on a `v*` tag, never per PR.** The
-  dev box is a self-hosted runner (`osvbng-lab`, ADR 0053's shape);
+  dev box is a self-hosted runner (`vbng-lab`, ADR 0053's shape);
   `.github/workflows/nightly.yml` builds VPP and the images on the
   host from the checked-out commit, runs every suite but the
   hardware hosts' own, checks the full coverage column against the

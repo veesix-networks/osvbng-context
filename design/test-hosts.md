@@ -13,9 +13,9 @@ maintainers.
 
 | Role | Hardware | Test NICs | Runner labels |
 | --- | --- | --- | --- |
-| The dev box | bare-metal Ubuntu 24.04, kernel 6.8, 24 cores | none | `osvbng-lab` |
-| The mlx5 host | a KVM guest, q35 with a virtual IOMMU, 2 sockets x 8 cores bound to the host's two NUMA nodes, 32 GB each; host 2x Xeon Gold 5120 | ConnectX-5 Ex 2x100G passed through, both ports cabled to each other (SR4 over one MPO trunk) | `osvbng-hw`, `hw-mlx5`, `numa2` |
-| The X520 host | bare-metal Ubuntu 24.04, HPE DL360 Gen10, 2x Xeon Gold 5120 | Intel X520 2x10G (82599, ixgbe), SR-IOV with 63 VFs per port, the two ports looped by fibre | `osvbng-hw`, `hw-x520`, `numa2` |
+| The dev box | bare-metal Ubuntu 24.04, kernel 6.8, 24 cores | none | `vbng-lab` |
+| The mlx5 host | a KVM guest, q35 with a virtual IOMMU, 2 sockets x 8 cores bound to the host's two NUMA nodes, 32 GB each; host 2x Xeon Gold 5120 | ConnectX-5 Ex 2x100G passed through, both ports cabled to each other (SR4 over one MPO trunk) | `vbng-hw`, `hw-mlx5`, `numa2` |
+| The X520 host | bare-metal Ubuntu 24.04, HPE DL360 Gen10, 2x Xeon Gold 5120 | Intel X520 2x10G (82599, ixgbe), SR-IOV with 63 VFs per port, the two ports looped by fibre | `vbng-hw`, `hw-x520`, `numa2` |
 
 The dev box runs nightly.yml (every suite but tests/23, and the
 coverage ratchet) at 01:00 UTC on main, on a `v*` tag and by dispatch,

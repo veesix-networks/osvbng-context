@@ -1,6 +1,6 @@
 # ADR 0094 - Publication: the PR gate on hosted runners, main replaced by one commit, work moves to the osvbng repositories
 
-- Status: Accepted
+- Status: Accepted; points 1 and 3 amended 2026-12-07 (below)
 - Date: 2026-12-07
 - Deciders: Brandon
 
@@ -84,3 +84,15 @@ on.**
   their pull requests somewhere the work does not happen.
 - **Waiting for the X520 suite:** holds the release on one host's
   network route for a path the README can state honestly.
+
+## Amendment of 2026-12-07: the runners moved as they were
+
+Brandon, after publication: the runners move to the osvbng
+repositories exactly as they ran for vbng, the same hosts, user,
+directories, names and labels (`vbng-ci`, `vbng-lab`, `vbng-hw`), and
+the PR gate stays on the dev box's `vbng-ci` runner, one per
+repository, as ADR 0053's amendment of 2026-11-27 set it. Point 1's
+hosted gate and point 3's `osvbng-` labels are withdrawn. A pull
+request from a first-time external contributor waits for a
+maintainer's approval before any workflow runs, which the osvbng
+repositories already require; the `hw` label stays a writer's.

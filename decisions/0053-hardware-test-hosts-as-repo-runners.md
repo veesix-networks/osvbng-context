@@ -2,7 +2,7 @@
 
 - Status: Accepted (2026-11-10, Brandon, three questions put with
   recommendations; every recommendation taken); amended by 0063
-  (2026-11-24: the dev box joins the runners under `osvbng-lab` for the
+  (2026-11-24: the dev box joins the runners under `vbng-lab` for the
   nightly of every suite, and `make vpp-perf` runs on the hardware
   hosts on a release tag, not per plugin PR); amended for the
   published repositories by 0094
@@ -35,7 +35,7 @@ Constraints found while setting them up (issue #361):
 ## Decision
 
 **Each hardware host is one self-hosted runner registered to the
-osvbng repository alone**, never to the org, labelled `osvbng-hw` plus its
+osvbng repository alone**, never to the org, labelled `vbng-hw` plus its
 NIC (`hw-x520`, `hw-mlx5`) and `numa2`, running as an unprivileged
 `ghrunner` user with passwordless sudo (the suites run containerlab
 and tcpdump under sudo, as on the build host). The host baseline and
@@ -99,10 +99,10 @@ no job of ours runs on a free hosted runner.
 1. **Every workflow in osvbng, osvbng-context and osvbng-vpp names a
    self-hosted runner.** osvbng's `make ci` fails on a `runs-on` that
    does not (`runner-check`).
-2. **The PR gate's runner is `osvbng-ci` on the dev box, one registered
-   per repository** (`tests/hw/runner-setup.sh osvbng-ci <repo>`:
+2. **The PR gate's runner is `vbng-ci` on the dev box, one registered
+   per repository** (`tests/hw/runner-setup.sh vbng-ci <repo>`:
    one runner per repository,
-   under the `ghrunner` user beside the `osvbng-lab` runner). A runner
+   under the `ghrunner` user beside the `vbng-lab` runner). A runner
    takes one job at a time, so a repo's PRs queue; a separate runner
    from the nightly's, so they do not queue behind a nightly, at the
    price of the box carrying both at once.

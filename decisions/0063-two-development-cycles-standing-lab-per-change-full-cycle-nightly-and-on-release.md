@@ -111,7 +111,7 @@ and never per PR.**
    reasons.
 5. **The nightly on the dev box.** The dev box is a self-hosted
    runner of osvbng alone, in ADR 0053's shape (labels `self-hosted`,
-   `osvbng-lab`), under its own runner user with the two read-only
+   `vbng-lab`), under its own runner user with the two read-only
    deploy keys. `.github/workflows/nightly.yml` runs on main at 01:00
    UTC, on a `v*` tag and by workflow_dispatch with a suite list: the
    VPP build and the images on the host from the checked-out commit,
