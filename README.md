@@ -1,5 +1,8 @@
 # osvbng context
 
+> [!NOTE]
+> osvbng is being re-architected for its v1.0.0 release, which will replace `main` in a few days. The decisions and notes for the current code stay available on the [`v0` branch](https://github.com/veesix-networks/osvbng-context/tree/v0).
+
 Architecture decisions, design notes and working rules for
 [osvbng](https://github.com/veesix-networks/osvbng). Rides as a
 submodule of the main repo; LLM-assisted contributors start with
