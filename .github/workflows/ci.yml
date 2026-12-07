@@ -1,0 +1,28 @@
+# Copyright 2026 The osvbng Authors
+# Licensed under the GNU Affero General Public License v3.0 or later.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Index, ledger and sign-off checks only; this repo holds markdown. On a
+# hosted runner with no secrets, so a fork's pull request never reaches
+# our hosts (ADR 0094 point 1).
+
+name: ci
+on:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: make check
+      # ADR 0085 point 6: every commit of a pull request is signed off.
+      - name: DCO sign-off
+        if: github.event_name == 'pull_request'
+        run: scripts/dco-check.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
