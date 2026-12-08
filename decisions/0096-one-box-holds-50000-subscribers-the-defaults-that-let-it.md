@@ -66,23 +66,47 @@ question tool:
 
 ## Consequences
 
-Measured with these defaults on the box above (tests/55-scale-mlx5,
-2026-12-08), every wave held and released:
+The suite then gained a wave of both protocols together: 50,000 IPoE
+and 50,000 PPPoE, 100,000 at once, the box as an ISP runs it. That
+wave found four more defects, each fixed before v1.0.0:
 
-| Wave | Time to full | Average setups a second |
-| --- | --- | --- |
-| IPoE 5,000 / 10,000 / 20,000 / 50,000 | 10 / 15 / 28 / 168 s | 803 / 844 / 785 / 551 |
-| PPPoE 5,000 / 10,000 / 20,000 / 50,000 | 13 / 24 / 40 / 258 s | 470 / 465 / 519 / 363 |
+- **A resync ended the association.** A UP behind its apply queue's
+  bound, or one whose audit disagreed, was resynced by ending its
+  stream, and every punt in the gap before it came back was refused:
+  in a release storm, the releases. The CP now owes the full sync and
+  sends it on the same stream once the window drains (osvbng's
+  internal/cp/applyq.go).
+- **bng_ipoe dropped a DHCPv4 release from an address it held no
+  session for.** The CP's ACK can precede the install, and a client
+  that released in that window kept its session until the lease ran
+  out. DHCPv4 client messages from such an address now reach the punt
+  (osvbng-vpp #42; rfc2131 4.4.5, 4.4.6).
+- **The session dumps stopped the workers.** The agent's counter poll
+  dumps every session, under the worker barrier until then; at 50,000
+  the access port's receive ring overflowed, and a DHCPRELEASE lost
+  there is never resent. Both dumps are now thread safe (osvbng-vpp
+  #42).
+- **The address pools rescanned from the start.** Once a pool's
+  cursor had run off its end, every allocation swept from the first
+  address past everything taken, so a wave of n cost about n squared
+  lookups; this was also why the setup rate fell beyond 20,000. The
+  cursor is now circular (osvbng #531).
 
-At 50,000 the CP held 632 MB (IPoE) and 1,072 MB (PPPoE, after the
-IPoE ramp), the agent 342 and 361 MB, VPP 659 and 719 MB, Redis 9 MB;
-idle they are 65, 30, 370 and 9 MB, and FRR 81 MB. The journal grew to
-about 45 MB. Memory a wave frees is reused by the next.
+Measured with these defaults and fixes on the box above
+(tests/55-scale-mlx5, 2026-12-08), one run, every wave held:
 
-- The setup rate falls as sessions accumulate beyond 20,000 (to an
-  average of 551 a second for IPoE and 363 for PPPoE at 50,000). Every
-  session still comes up; where the time goes at that size is the next
-  piece of performance work, measured by the same suite.
+| Wave | Time to full | Setups a second | Gone from the dataplane after the stop |
+| --- | --- | --- | --- |
+| IPoE 5,000 / 10,000 / 20,000 / 50,000 | 10 / 17 / 29 / 67 s | 828 / 806 / 801 / 779 | 5 / 11 / 20 / 51 s |
+| PPPoE 5,000 / 10,000 / 20,000 / 50,000 | 13 / 27 / 49 / 92 s | 478 / 378 / 500 / 533 | 6 / 11 / 21 / 51 s |
+| IPoE and PPPoE together, 100,000 | 171 s | 788 | 129 s |
+
+At 100,000 the CP held 1,474 MB, the agent 498 MB, VPP 794 MB, Redis
+9 MB and FRR 82 MB, with a journal of 58 MB; idle they are 62, 30, 370,
+9 and 82 MB. Per subscriber at 50,000 the CP takes about 8 KB for IPoE
+and 15 KB for PPPoE, the agent 5 KB, VPP 1 to 3 KB. Memory a wave frees
+is reused by the next.
+
 - tests/55-scale-mlx5 runs by hand on the mlx5 host, not on a
   schedule: it is the yardstick for any change on the setup path.
 
