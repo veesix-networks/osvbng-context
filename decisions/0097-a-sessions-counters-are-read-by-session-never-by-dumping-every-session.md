@@ -33,75 +33,105 @@ class counters, which are not VPP counters at all.
 
 ## Decision
 
-**The driver reads one session's counters with one call that names
-that session, and the dump of every session is no longer a counter
-path.** Each session plugin's dump message takes a flag and a session
-index: with the flag set, the index the plugin returned at add selects
-that one session; without it the dump is every session as today (the
+**A counter read names its sessions, and the dataplane is asked once
+for all of them: the dump of every session is no longer a counter
+path, and neither is a call per session.** Each session plugin's dump
+message takes a flag and a list of session indexes: with the flag set,
+the reply is the sessions the plugin returned those indexes for at
+their adds; without it the dump is every session as today (the
 restore's read of what the dataplane holds and the shows, the only
 callers left that want them all). The flag is its own field so that a
 request of zeroes, which is what a client that sets nothing sends,
 still means every session and never session 0. The reply is the same
-details message, so the policers' and the scheduler's counters come
-with it and nothing is read twice. This applies to bng_ipoe, bng_pppoe
-and bng_l2tp alike, and to bng_l2gw's line counters, where the line is
-named by its access tuple as its delete names it; the driver's
+details message per session, so the policers' and the scheduler's
+counters come with it and nothing is read twice. This applies to
+bng_ipoe, bng_pppoe and bng_l2tp alike; bng_l2gw's line counters name
+one line by its access tuple, as its delete names it, since lines are
+an operator's wholesale circuits and not its subscribers. The driver's
 one-second caches and their rekeying go.
+
+The agent does the naming. It reads every session of a push in one
+read, every session a StatsQuery names in one read, and, before an
+apply batch touches the dataplane, every session the batch changes or
+ends in one read; the driver turns a read into one call per plugin
+per 256 sessions.
+
+It is a list and not one index because a round trip is not free, and
+the first build of this decision, a call per session, showed it. A
+VPP whose main thread forwards (a lab's, and any box run without
+workers) polls its API socket once in 1,024 busy loops; on the mlx5
+host under tests/32-ipoe-qos's traffic every round trip, a control
+ping included, took 1.9 s. Sixteen sessions due in a push were then
+sixteen round trips, the agent's loop spent its time in them, and a
+CoA's change reached the forwarding member 5 to 48 s after it reached
+the idle one, so the suite's rate cases failed. The dump of every
+session had hidden that latency behind its cache: one round trip a
+second, whatever was read.
 
 The index is a node-local handle and stays one (rule 5): the driver
 learnt it from the plugin, holds it only while it holds the session,
 and it never leaves the driver. bng_ipoe's and bng_pppoe's handlers
 stay thread safe, as their dumps became in osvbng-vpp #42: a read of
 theirs never stops the workers. bng_l2tp's and bng_l2gw's run under
-the barrier as before, now for one session instead of all of them.
+the barrier as before, now for the sessions named instead of all of
+them.
 
-A read costs one round trip per session read, so the cost follows the
-work: a session that changes or ends pays one, a session at rest pays
-one per reporting period.
+The cost follows the work: a read costs the sessions it names and one
+round trip per plugin, a batch of any size one read.
 
 ## Consequences
 
 - The cost of counters no longer grows with the sessions on the box.
   A release of n sessions reads n sessions, not n squared over the
   seconds it takes.
-- A box where every session falls due in the same second pays one
-  round trip per session where it paid one dump. Periods are armed at
-  install, so sessions are due together only as far as they were set
-  up together; that worst case is about the old cost, and every other
-  case is far below it.
-- The final report still precedes the deletion, so the frames
-  forwarded between the read and the delete are still not counted.
-  Nothing changes there.
+- A box where every session falls due in the same second pays what
+  the dump of every session paid, the same details in the same few
+  calls; every other case is far below it.
+- The final report still precedes the deletion, and now by up to the
+  length of its batch: what a session forwards between the batch's
+  read and its own deletion is not counted. The dump's cache left the
+  same gap, up to a second.
+- An apply batch costs one more round trip per plugin, whatever its
+  size, where a call per session doubled the round trips of every
+  change and deletion.
 - The API of four plugins changes shape (the flag and what it names
   on each dump request); the driver and the plugins are built from one
-  pin, so no
-  version of one meets another version of the other.
-- Each change and each deletion of a session now costs two round
-  trips where the apply costs one. If a measured setup or release
-  rate comes to be bounded by that, the next step is the alternative
-  below that carries the counters in the reply.
+  pin, so no version of one meets another version of the other.
+- The agent's dataplane interface reads many sessions at once
+  (`SessionCounters` takes the sessions and answers for those it
+  counts), which every driver implements.
+- A session's NAT counters are still one call per session with a
+  mapping (cgnat's own message). That is CGNAT at scale's to measure.
 
 Measured on the mlx5 host (tests/55-scale-mlx5, 2026-12-08, 50,000
 IPoE, 50,000 PPPoE and 100,000 together, offered at 5,000 a second
-with 10,000 outstanding, one run each side):
+with 10,000 outstanding, one run each):
 
-| | Dump of every session | Read by session |
-| --- | --- | --- |
-| IPoE 50,000 established | 49,999, window of 180 s spent | 50,000 in 97 s |
-| Agent's memory at full, IPoE / PPPoE / together | 315 / 446 / 600 MB | 154 / 231 / 304 MB |
-| Agent's CPU in the counter read, per 10 s sample under load | 0.6 to 2.4 s | 0.1 to 0.6 s |
-| PPPoE 50,000 established, setups a second | 46,718, 466 | 47,249, 391 |
-| Together, established, setups a second | 99,469, 1,281 | 97,745, 1,352 |
+| | Dump of every session | A call per session | A call per read |
+| --- | --- | --- | --- |
+| IPoE 50,000 established | 49,999, window of 180 s spent | 50,000 in 97 s | 50,000 in 98 s |
+| Agent's memory at full, IPoE / PPPoE / together | 315 / 446 / 600 MB | 154 / 231 / 304 MB | 154 / 232 / 294 MB |
+| Agent's CPU in the counter read, per 10 s sample under load | 0.6 to 2.4 s | 0.1 to 0.6 s | 0.03 to 0.11 s |
+| PPPoE 50,000 established, setups a second, release | 46,718, 466, 21 s | 47,249, 391, 24 s | 47,016, 425, 16 s |
+| Together, established, setups a second | 99,469, 1,281 | 97,745, 1,352 | 97,829, 1,348 |
+| tests/32-ipoe-qos on the same host, a main thread that forwards | 25 of 29 | 21 and 24 of 29, a CoA applied up to 48 s late | 26 of 29 |
 
-What it did not change is as much a finding. No wave's release held on
-either side, and not because the user plane drained slowly: the count
-of IPoE sessions in the dataplane fell to about 14,900 and stayed
-there, the same on both sides, beside about 7,450 DHCPv4 and 11,830
-DHCPv6 frames dropped at a full punt ring during the stop. Those are
-releases the control plane never read, so it never deleted their
-sessions. The PPPoE setup rate and the mixed wave are bounded there
-too. That is the control plane's limit past its ceiling, which is the
-next work, not this decision's.
+The cases tests/32 fails on that host in the first and last columns
+are the host's: rates and loss a few percent out under saturation,
+where its af_packet transmit costs 69,000 clocks a packet. The suite's
+yardstick is the dev box, where the nightly runs it.
+
+What it did not change is as much a finding. No IPoE or mixed wave's
+release held in any column, and not because the user plane drained
+slowly: the count of IPoE sessions in the dataplane fell to 14,867,
+14,914 and 14,914 and stayed there, beside about 7,450 DHCPv4 and
+11,830 DHCPv6 frames dropped at a full punt ring during the stop.
+Those are releases the control plane never read, so it never deleted
+their sessions; a count that repeats to the session says the loss is
+systematic, a bound somewhere and not a race. The PPPoE setup rate and
+the mixed wave are bounded on the control plane's side too. That is
+the limit past the ceiling, which is the next work, not this
+decision's.
 
 ## Alternatives considered
 
