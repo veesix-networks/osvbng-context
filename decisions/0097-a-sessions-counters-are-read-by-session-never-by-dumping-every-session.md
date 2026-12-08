@@ -35,19 +35,25 @@ class counters, which are not VPP counters at all.
 
 **The driver reads one session's counters with one call that names
 that session, and the dump of every session is no longer a counter
-path.** Each session plugin's dump message takes a session index; the
-index the plugin returned at add selects that one session, and the
-all-ones value selects every session as today (the restore's read of
-what the dataplane holds, which is the only caller left that wants
-them all). The reply is the same details message, so the policers'
-and the scheduler's counters come with it and nothing is read twice.
-This applies to bng_ipoe, bng_pppoe, bng_l2tp and bng_l2gw's line
-counters alike; the driver's one-second caches and their rekeying go.
+path.** Each session plugin's dump message takes a flag and a session
+index: with the flag set, the index the plugin returned at add selects
+that one session; without it the dump is every session as today (the
+restore's read of what the dataplane holds and the shows, the only
+callers left that want them all). The flag is its own field so that a
+request of zeroes, which is what a client that sets nothing sends,
+still means every session and never session 0. The reply is the same
+details message, so the policers' and the scheduler's counters come
+with it and nothing is read twice. This applies to bng_ipoe, bng_pppoe
+and bng_l2tp alike, and to bng_l2gw's line counters, where the line is
+named by its access tuple as its delete names it; the driver's
+one-second caches and their rekeying go.
 
 The index is a node-local handle and stays one (rule 5): the driver
 learnt it from the plugin, holds it only while it holds the session,
-and it never leaves the driver. The handlers stay thread safe, as the
-dumps became in osvbng-vpp #42: a read never stops the workers.
+and it never leaves the driver. bng_ipoe's and bng_pppoe's handlers
+stay thread safe, as their dumps became in osvbng-vpp #42: a read of
+theirs never stops the workers. bng_l2tp's and bng_l2gw's run under
+the barrier as before, now for one session instead of all of them.
 
 A read costs one round trip per session read, so the cost follows the
 work: a session that changes or ends pays one, a session at rest pays
@@ -66,13 +72,36 @@ one per reporting period.
 - The final report still precedes the deletion, so the frames
   forwarded between the read and the delete are still not counted.
   Nothing changes there.
-- The API of four plugins changes shape (one field on each dump
-  request); the driver and the plugins are built from one pin, so no
+- The API of four plugins changes shape (the flag and what it names
+  on each dump request); the driver and the plugins are built from one
+  pin, so no
   version of one meets another version of the other.
 - Each change and each deletion of a session now costs two round
   trips where the apply costs one. If a measured setup or release
   rate comes to be bounded by that, the next step is the alternative
   below that carries the counters in the reply.
+
+Measured on the mlx5 host (tests/55-scale-mlx5, 2026-12-08, 50,000
+IPoE, 50,000 PPPoE and 100,000 together, offered at 5,000 a second
+with 10,000 outstanding, one run each side):
+
+| | Dump of every session | Read by session |
+| --- | --- | --- |
+| IPoE 50,000 established | 49,999, window of 180 s spent | 50,000 in 97 s |
+| Agent's memory at full, IPoE / PPPoE / together | 315 / 446 / 600 MB | 154 / 231 / 304 MB |
+| Agent's CPU in the counter read, per 10 s sample under load | 0.6 to 2.4 s | 0.1 to 0.6 s |
+| PPPoE 50,000 established, setups a second | 46,718, 466 | 47,249, 391 |
+| Together, established, setups a second | 99,469, 1,281 | 97,745, 1,352 |
+
+What it did not change is as much a finding. No wave's release held on
+either side, and not because the user plane drained slowly: the count
+of IPoE sessions in the dataplane fell to about 14,900 and stayed
+there, the same on both sides, beside about 7,450 DHCPv4 and 11,830
+DHCPv6 frames dropped at a full punt ring during the stop. Those are
+releases the control plane never read, so it never deleted their
+sessions. The PPPoE setup rate and the mixed wave are bounded there
+too. That is the control plane's limit past its ceiling, which is the
+next work, not this decision's.
 
 ## Alternatives considered
 
