@@ -531,8 +531,11 @@ The UP side, which the lifecycle needed and the contract promised
 a stats interval, reads the dataplane's `SessionCounters` and sends
 the report on the period, answers StatsQuery, and sends the
 `final=true` report before a session deletion. The VPP driver reads
-bng_pppoe's and bng_ipoe's per-session counters, each from one dump
-kept for a second (ADR 0034, ADR 0036); until ADR 0036 an IPoE session
+bng_pppoe's and bng_ipoe's per-session counters one session per call,
+by the index the plugin gave the session at its add (ADR 0034, ADR
+0036; ADR 0097 replaced the dump of every session kept for a second,
+which cost the whole box for one session's report); until ADR 0036 an
+IPoE session
 was a host route and a neighbor with no counter, reported nothing, and
 its Stop carried the baseline. A UP that advertises an access
 technology counts its sessions (reports.proto); the core keeps its
