@@ -48,7 +48,11 @@ bucket or a rate per class.
    an L2TP session, the control of a tunnel the UP holds. *New*: a
    message that starts an exchange, DHCPDISCOVER, Solicit, PADI, a
    first SCCRQ, an L2GW trigger. A message the classifier cannot read
-   is continuing.
+   is continuing. An LCP Terminate-Request stays continuing: its
+   sender repeats it (rfc1661 4.6) and a PPPoE client follows it with
+   a PADT, and reading it would put a PPP parser in the punt path for
+   no session it would save. A DHCPv6 Relay-forward has the class of
+   the message it relays, one level deep.
 2. **The UP classifies, once.** bng_punt's node for the protocol reads
    the message type (DHCPv4's option 53, the first octet of a DHCPv6
    message, the PPPoE code) and writes the class into the punt
@@ -83,11 +87,19 @@ bucket or a rate per class.
    a frame in either measured run (the queue's high water was 1,487
    of 4,096). The class is in the descriptor and the frame for them
    if a measurement ever shows a loss.
-8. **The defaults are decided by the measurement.** With points 3 and
-   4 a rate of 5,000 pps admits about 2,500 setups a second, what the
-   control plane did unpoliced. The DHCP defaults stay at 5,000 pps
-   unless tests/55 at 5,000 a second shows the policer binding below
-   the control plane; the figure measured is recorded here as built.
+8. **The defaults: a later stage never binds before the stage that
+   admits.** DHCP stays at 5,000 pps, burst 1,000: with points 3 and 4
+   the wave came up at about 1,000 a second, which is what the user
+   plane installs, so a higher rate would only feed the apply queue.
+   PPPoE's session stage and the PPP of an LNS go from 20,000 to
+   40,000 pps, burst 4,000 (Brandon, 2026-12-09, through the question
+   tool, over lowering discovery to 3,000 or leaving both). Once the
+   rate was divided among the workers alone, discovery's 5,000 pps
+   admitted 2,500 sessions a second, whose PPP is about 30,000 pps:
+   the session stage policed 135,449 frames of sessions half way
+   through LCP and the wave reached 49,767 of 50,000 in 182 s. At
+   40,000 nothing is policed in the session stage, discovery's floor
+   turns away PADIs instead, and the wave held in 54 s.
 9. **R-53 is met from the UP's side, not signalled.** The priority is
    a property of the message type and is the same on every UP, so the
    CP signals nothing. A priority the operator sets per message type
@@ -129,3 +141,41 @@ bucket or a rate per class.
 - **Classifying at the CP:** the policer, which drops first, would
   still be blind, and the pipeline core or every frontend would parse
   frames to rank them.
+
+## As built
+
+osvbng-vpp #45 and the osvbng change of the same branch. Measured on
+tests/55-scale-mlx5, the mlx5 host, `-v waves:50000 -v rate:5000 -v
+outstanding:10000`, every setting at its default, 2026-12-09:
+
+| Wave | Before | As built |
+| --- | --- | --- |
+| IPoE 50,000 | 49,984 in 182 s, 14,893 left after the stop | held: 67 s, 1,022 a second, gone 24 s after the stop |
+| PPPoE 50,000 | 47,016, not held | held: 57 s, 1,131 a second, gone in 27 s |
+| IPoE and PPPoE, 100,000 | 97,829 in 242 s, not held | held: 56 s, 2,022 a second, gone in 33 s |
+
+- In the IPoE wave the policer dropped 99,263 new frames, 979
+  continuing and no ending one; the punt workers dropped none. In the
+  wave of both, the punt workers shed too, new frames first.
+- The churn case (tests/55-scale-mlx5 "Releases End Their Sessions
+  While Starts Are Offered Above The Rate"): 20,000 subscribers
+  released at 2,500 a second while 20,000 others start at 5,000. All
+  20,000 releases ended their sessions, none policed, with 75,918
+  starts policed beside them.
+- A PPPoE stop at 5,000 a second sits on discovery's 5,000 pps, so
+  PADTs were policed as ending (23,917 in one wave): releases alone
+  above the rate are shed, as point 3 says. Those sessions ended on
+  their LCP Terminate-Request.
+- bng_punt's Clocks/Packet: the not-enabled gate is unchanged, and a
+  frame that reaches the policer costs about 17 clocks more at
+  saturation, which is reading DHCPv4's option 53 (the plugin's
+  docs/PERF.md).
+- Found while measuring: `show bng_ipoe sessions` prints every session
+  with VPP's workers stopped, and polled beside 50,000 sessions it made
+  the access port drop frames at receive, releases among them. The
+  session shows of bng_ipoe and bng_pppoe gained `summary`, the count
+  alone, and the suite polls that.
+- Not this decision's, and next: a single protocol sets up at about
+  1,000 a second because that is what the user plane installs, and the
+  CP still passes the apply queue's bound and resyncs the UP once in a
+  stop of 50,000.

@@ -125,7 +125,7 @@ What the two runs show:
   behind its OFFER.
 - **M4. A policed release is a session that stays.** 14,381 DHCPv4
   releases were policed in the stop and 14,893 sessions stayed (the
-  other 512 are not accounted for: not policed, not ring drops). The
+  other 512 were lost to the measurement itself, see M7). The
   DHCPv6 releases were policed too (22,789 policed in the run) and
   all 50,000 arrived, because rfc8415 18.2.7 retransmits a Release
   and rfc2131 has nothing that retransmits a DHCPRELEASE.
@@ -144,25 +144,39 @@ What the two runs show:
   of the releases came from an address VPP had no session for yet and
   reached the punt all the same (osvbng-vpp #42). The UP's apply rate
   is the next limit of the track and is not this note's.
+- **M7. Watching a wave can lose its releases.** `show bng_ipoe
+  sessions` prints every session, and a VPP CLI command runs with the
+  workers stopped. Sampled every two seconds beside 50,000 sessions it
+  held them long enough for the access port to drop frames at receive
+  (the port's rx-missed counter moved in step with the sessions left:
+  512 in the first run, 500 and 1,040 in two runs of the built change
+  sampled twice a second). With nothing sampled during the wave the
+  counter did not move and no session was left. The figures above for
+  what the policer and the punt workers dropped are their own
+  counters and do not depend on it. A measurement of a wave reads its
+  counters after the stop; a count of sessions that does not walk
+  them is owed to the plugin.
 
-Not measured: PPPoE (PADT is sent once like a DHCPRELEASE, and ADR
-0096 already found its three policers binding at their old defaults);
-a wave with RADIUS; setups and releases offered together.
+Not measured before the build: PPPoE (PADT is sent once like a
+DHCPRELEASE, and ADR 0096 already found its three policers binding at
+their old defaults) and setups and releases offered together; both
+were measured with it and are in ADR 0099, "As built". Still not
+measured: a wave with RADIUS at these rates.
 
 ## Requirement ledger
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| OVL-1 | The UP MUST be able to rate limit control packets per match criteria, and undesired control packets are filtered at the UP before the CPRi | TR-459 5.2 R-54 | open | - |
-| OVL-2 | The CP MUST be able to signal the UP the priority of specific control messages per match criteria | TR-459 5.2 R-53 | open | - |
-| OVL-3 | A message that ends a session or a lease and that its sender does not retransmit (DHCPRELEASE, DHCPDECLINE, PADT) is never dropped in favour of a message its sender retransmits | rfc2131 4.4.6, 4.3.3; rfc2516 5.5; M4, M5 | open | - |
-| OVL-4 | A message that continues an exchange the BNG has answered (DHCPREQUEST, a DHCPv6 Request, Renew or Rebind, PADR, PPP inside a session) is never dropped in favour of a message that starts one (DHCPDISCOVER, Solicit, PADI) | TR-459 5.2 ("prioritize control messages for authenticated subscribers versus subscribers yet to be authenticated"); M3 | open | - |
-| OVL-5 | A protocol's configured punt rate is the rate the UP applies in aggregate, whatever its thread count | ADR 0096 point 4; M2 | open | - |
-| OVL-6 | Every stage that drops a control packet counts it where an operator reads it, by stage and by class | rfc2865 1.2 and rfc2866 1.2 by analogy (a discarded packet SHOULD be counted); M5 | open | - |
-| OVL-7 | The punt leg never blocks the dataplane: every stage drops and none waits | ADR 0010 | open | - |
-| OVL-8 | A session whose release was lost still ends: at its lease's expiry plus the grace (DHCPv4), at its valid lifetime (DHCPv6), at its keepalive's failure (PPP), with its Accounting Stop | rfc2131 4.4.5; rfc1661 5.8; rfc2866 5.1; DH4-17 | open | - |
-| OVL-9 | One wave of 50,000 IPoE subscribers started and stopped at 5,000 a second leaves no session, and sets up at the control plane's rate, not the policer's | M1, M4, M5 | open | - |
-| OVL-10 | With starts offered above the box's rate while established subscribers release, every release ends its session and the starts are what is dropped | Brandon, 2026-12-08 (releases before new setups) | open | - |
+| OVL-1 | The UP MUST be able to rate limit control packets per match criteria, and undesired control packets are filtered at the UP before the CPRi | TR-459 5.2 R-54 | deferred | built per protocol and, within it, per class (ADR 0099 points 3 and 4; tests/55-scale-mlx5); per subscriber and per port, the finer criteria, are not built and are ADR 0099 point 9's open item |
+| OVL-2 | The CP MUST be able to signal the UP the priority of specific control messages per match criteria | TR-459 5.2 R-53 | done | met from the UP's side, the priority being the message type's (ADR 0099 point 9): TestThePluginsClassRidesTheCpriFrame; tests/55-scale-mlx5 "Releases End Their Sessions While Starts Are Offered Above The Rate" |
+| OVL-3 | A message that ends a session or a lease and that its sender does not retransmit (DHCPRELEASE, DHCPDECLINE, PADT) is never dropped in favour of a message its sender retransmits | rfc2131 4.4.6, 4.3.3; rfc2516 5.5; M4, M5 | done | TestPuntWorkersDropNewBeforeContinuingBeforeEnding; tests/55-scale-mlx5 "Releases End Their Sessions While Starts Are Offered Above The Rate" (20,000 releases beside 20,000 starts: none policed, 75,918 starts policed, every session ended) |
+| OVL-4 | A message that continues an exchange the BNG has answered (DHCPREQUEST, a DHCPv6 Request, Renew or Rebind, PADR, PPP inside a session) is never dropped in favour of a message that starts one (DHCPDISCOVER, Solicit, PADI) | TR-459 5.2 ("prioritize control messages for authenticated subscribers versus subscribers yet to be authenticated"); M3 | done | TestPuntWorkersDropNewBeforeContinuingBeforeEnding; tests/55-scale-mlx5 "IPoE Subscribers Ramp Until A Wave Does Not Hold" at 5,000 a second (99,263 new and 979 continuing policed of a wave that held in 67 s) |
+| OVL-5 | A protocol's configured punt rate is the rate the UP applies in aggregate, whatever its thread count | ADR 0096 point 4; M2 | done | bng_punt_policer_apply divides among the workers; tests/55-scale-mlx5 "PPPoE Subscribers Ramp Until A Wave Does Not Hold" (the PPPoE waves' policed counts moved from the session stage to discovery, as the division predicts) |
+| OVL-6 | Every stage that drops a control packet counts it where an operator reads it, by stage and by class | rfc2865 1.2 and rfc2866 1.2 by analogy (a discarded packet SHOULD be counted); M5 | done | TestPuntWorkersDropNewBeforeContinuingBeforeEnding (the reasons under subscriber-management/drops); bng_punt's per-class and ring-full counters, read by tests/55-scale-mlx5 "Releases End Their Sessions While Starts Are Offered Above The Rate" |
+| OVL-7 | The punt leg never blocks the dataplane: every stage drops and none waits | ADR 0010 | done | TestPuntWorkersDropWhenFull; bng_punt's nodes drop on a policed class or a full ring (docs/PERF.md, the saturated rows) |
+| OVL-8 | A session whose release was lost still ends: at its lease's expiry plus the grace (DHCPv4), at its valid lifetime (DHCPv6), at its keepalive's failure (PPP), with its Accounting Stop | rfc2131 4.4.5; rfc1661 5.8; rfc2866 5.1; DH4-17 | done | unchanged by this work: TestLeaseExpiryPlusGraceEndsTheSession (DH4-17) and the PPP keepalive rows of research/pppoe.md |
+| OVL-9 | One wave of 50,000 IPoE subscribers started and stopped at 5,000 a second leaves no session, and sets up at the control plane's rate, not the policer's | M1, M4, M5 | done | tests/55-scale-mlx5 at `-v waves:50000 -v rate:5000 -v outstanding:10000`, the three wave cases: IPoE held in 67 s at 1,022 a second (the user plane's apply rate now, M6), PPPoE in 57 s, both together in 56 s at 2,022, every session gone within 33 s of the stop |
+| OVL-10 | With starts offered above the box's rate while established subscribers release, every release ends its session and the starts are what is dropped | Brandon, 2026-12-08 (releases before new setups) | done | tests/55-scale-mlx5 "Releases End Their Sessions While Starts Are Offered Above The Rate" |
 
 ## Options the spec leaves open, and the choice
 
