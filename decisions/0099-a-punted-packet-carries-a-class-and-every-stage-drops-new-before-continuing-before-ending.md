@@ -75,8 +75,10 @@ bucket or a rate per class.
    none) is taken until the queue is full, as every frame is today.
 6. **Every drop is counted where an operator reads it.** The punt
    workers' drops are reasons under `/subscriber-management/drops`,
-   one per class; bng_punt's policed counts per class are in `show
-   bng_punt stats` and the driver's `punt` show.
+   one per class. bng_punt's nodes count a policed frame per class
+   and a full ring apart, where one counter said "ring full or
+   policed"; a UP's `errors` show reads them, and `show bng_punt
+   stats` has the policed count by class.
 7. **The ring and the driver's queue do not change.** Neither dropped
    a frame in either measured run (the queue's high water was 1,487
    of 4,096). The class is in the descriptor and the frame for them
