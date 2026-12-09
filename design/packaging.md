@@ -1,6 +1,6 @@
 # Packages, the release bundle, updates and the installer
 
-Design for osvbng #549, satisfying ADR 0098, from
+Design for osvbng #549, satisfying ADR 0098 and ADR 0100, from
 research/packaging-install-update.md (the PKG, INS, UPD and IMG
 ledger). A living document: "As built" says what exists, "To build"
 what does not yet.
@@ -16,11 +16,12 @@ ADR 0098 point 12: the Debian move, the packages, the bundle and
 | The four debs | Built, installed on a VM by hand | osvbng `deploy/deb/` |
 | The bundle format, its signature, the release tool | Built, unit tested | osvbng `internal/bundle`, `cmd/bundle` |
 | `osvbng update plan, apply, rollback, status` | Built, unit tested, run on a VM by hand | osvbng `internal/hostupdate` |
-| release.yml builds the debs and the signed bundle | Written, not run | osvbng `.github/workflows/release.yml` |
+| release.yml builds the debs, the signed bundle and the VM image | Run by a dispatch without publish, green (run 48218375532, 2026-12-09) | osvbng `.github/workflows/release.yml` |
 | The CP's data format stamp | Built, unit tested, run against a real CP | osvbng `internal/cp/dataformat` |
-| `osvbng install` | Built, unit tested with a pty, run on a VM over a terminal | osvbng `internal/hostinstall` |
-| The VM image | To build | - |
-| The VM suite (install, update, rollback, in Robot) | To build | - |
+| `osvbng install` | Built, unit tested with a pty, run on a VM's serial console every night | osvbng `internal/hostinstall` |
+| The VM suite (install, update, rollback, in Robot) | Built, on the nightly (osvbng #558) | osvbng `tests/56-host-packages`, `tests/host.robot`, `tests/lib/host-*` |
+| The VM image | Built by release.yml, built and booted on the nightly (osvbng #559) | osvbng `deploy/image/build.sh`, `tests/58-host-image` |
+| vfio-pci ports on a host | Built, proven on the X520 host (osvbng #560) | osvbng `deploy/deb/bind-dpdk-ports.sh`, `tests/57-host-packages-x520` |
 
 ## As built
 
@@ -185,8 +186,9 @@ Measured there: dpkg took three minutes to install the three Go debs
 while the host's disk was busy with a nightly, and twelve seconds a
 minute later. dpkg's timeout is ten minutes.
 
-Not proven: an update with subscribers online, a DPDK port on a host
-install, the GRUB drop-in across a kernel update.
+Not proven then: an update with subscribers online and a DPDK port on
+a host install, both proven since by the suites below; and the GRUB
+drop-in across a kernel update, which still is not.
 
 ## The format stamp, as built
 
@@ -272,47 +274,158 @@ after a configuration commit and the reboot, `isolcpus=1-3` on the
 command line, both units active, the UP associated, VPP's main thread
 on CPU 1; `osvbng update status` showing the kept bundle.
 
+## The VM suite, as built (osvbng #558)
+
+`tests/56-host-packages`, on the nightly with every other suite and so
+on a `v*` tag, which starts the nightly. The box is a Debian 13 guest
+under KVM (`tests/lib/host-vm.sh`): Debian's genericcloud image by its
+dated build and SHA-512, a fresh overlay per run, a cloud-init seed
+with a key and a console password made for the run, QEMU's user
+network as the default route with SSH forwarded from the host's
+loopback, and two taps on host bridges as the ports. QEMU runs under
+sudo: the runner's account is not in the kvm group. bngblaster and an
+FRR core router are containerlab nodes on the two bridges.
+
+`tests/lib/host-bundles.sh` builds what release.yml builds, three
+times, from the checkout: 0.0.1, 0.0.2 with the same dataplane
+packages, 0.0.3 with its `osvbng-cp` executable replaced by one that
+exits, plus 0.0.2 with one byte changed under its signature. The key
+is made for the run and installed in the guest's
+`/etc/osvbng/release-keys`. `tests/lib/host-console.py` is the
+operator on the serial line: it logs in at the getty, types a command
+and answers each prompt named, in order, with nothing piped.
+
+Eleven cases in the operator's order: the installer on the console;
+nothing of the dataplane started by the install; the rerun; a commit;
+the reboot and the box up by itself; an IPoE and a PPPoE subscriber
+with every flow verified; the altered bundle; the dry run; the update
+and the rollback with the subscribers online and VPP's process kept;
+the release that does not start, rolled back by the tool. That last
+case asserts nothing of the sessions: the control plane is away for
+the health check's sixty seconds, longer than a renewal or a PPP echo
+waits. A failed control plane update is therefore not hitless, which
+is a property of the sixty seconds, not of the rollback.
+
+The suite's keywords for a guest are `tests/host.robot`. The nightly
+and hw.yml check out the whole history, which the dataplane package's
+version needs.
+
+Two defects the suite found before it merged:
+
+- `osvbng install` waiting at a question ignored Ctrl-C and SIGTERM:
+  the signal cancelled a context the terminal's read never saw
+  (osvbng #555, `askOrStop`).
+- A kernel interface port was never promiscuous. A real NIC and a
+  virtio one filter by MAC and by VLAN, so no frame to a group's
+  virtual MAC and no tagged frame reached VPP's packet socket; every
+  lab port of the kind had been a veth, which filters nothing. The
+  supervisor sets it now (osvbng #557). The first hand run on a VM
+  had no subscriber and did not see it.
+
+## The VM image, as built (osvbng #559)
+
+`osvbng install --bundle <bundle> --packages-only` runs the check and
+the package step with both roles' packages, asks nothing, writes no
+settings and starts nothing. It then records the package step alone
+as done, against the bundle the host keeps
+(`/var/lib/osvbng/update/current.bundle`), so the file it was given
+need not stay. `osvbng install` with no `--bundle` uses the bundle the
+state names: on a host started from the image it runs the check (the
+node's ports are what it checks), skips the packages, and does the
+settings, the host preparation and the services with no archive
+needed.
+
+A host that takes the role `cp` or `up` holds the other role's
+program from the image. `osvbng update` reads a host's role from
+which of `osvbng-cp` and `osvbng-up` dpkg holds, so the settings step
+first removes what the role does not run (`shed`: `osvbng-up` and
+`osvbng-dataplane`, or `osvbng-cp`). VPP's and FRR's packages stay,
+masked.
+
+`deploy/image/build.sh <bundle> <osvbng> <out.qcow2> [<key.pub>]`
+boots the cloud image with the suites' guest helper, runs the
+packages-only install, removes what made the guest this guest (what
+was copied in, the build's key, root's password, the SSH host keys,
+the machine id, cloud-init's record), lets it power itself off and
+converts the disk to one compressed qcow2 of about 640 MB. The image
+also takes users and keys from cloud-init on first boot, as Debian's
+image does. release.yml builds it after the bundle,
+with its sha256, and builds none when no bundle was built.
+
+`tests/58-host-image` builds the image and boots it: the packages and
+nothing running, nothing left of the build's guest, the node step on
+the console with the default route removed, and a control plane alone
+with `osvbng-up` gone.
+
+The image's login is the user `osvbng` with the password `osvbng`, on
+the console only and expired so the first login changes it (ADR 0100
+points 1 and 2, osvbng #563).
+
+## vfio-pci ports, as built (osvbng #560)
+
+The installer does not bind. It offers DPDK for the drivers of the
+families the charts support (`ixgbe`, `ixgbevf`, `i40e`, `iavf`,
+`ice`, beside `mlx5_core`), refuses any other driver for a DPDK port,
+adds `intel_iommu=on iommu=pt` to the GRUB drop-in and `vfio-pci` to
+the modules loaded at boot. The binding is the unit's:
+`osvbng-up.service` runs `/usr/lib/osvbng/bind-dpdk-ports`
+(`deploy/deb/bind-dpdk-ports.sh`, in `osvbng-dataplane`) before the
+supervisor at every start, over `OSVBNG_DPDK_PORTS`. It is the host's
+counterpart of `deploy/helm/prerequisites/dpdk-ports.sh` and keeps
+its refusals: no IOMMU, the unsafe no-IOMMU mode, a port whose kernel
+interface has an address or a route, a port sharing its IOMMU group
+with a device that is not a port. Bound at start and not at install,
+the binding has no state, survives a reboot and a kernel update, and
+serves a host set up by hand.
+
+ADR 0100 point 3 amends ADR 0098 point 9, which put the binding among
+the installer's host preparation: the preparation is the installer's,
+the binding is the unit's.
+
+`tests/57-host-packages-x520` proves it on the X520 host. The packages
+are Debian 13's and that host is Ubuntu, so the box is the guest of
+tests/56 with one VF of the card passed through behind a virtual
+IOMMU (q35, `intel-iommu` with interrupt remapping, caching mode and
+48 address bits). The guest sees an 82599 VF on `ixgbevf`. Four
+cases: the install prepares and binds nothing; after the reboot the
+unit's journal says the port was bound, VPP holds it by role with its
+link up; an IPoE and a PPPoE subscriber come online over the card's
+loop; a restart of the unit finds it bound. Not proven: a physical
+function on bare metal, i40e and ice, the refusals on real hardware.
+
 ## To build
 
-- **The VM image** (ADR 0098 point 10): Debian 13's cloud image
-  booted under KVM in release.yml with the packages installed and no
-  node settings. The installer cannot stop after its second step
-  yet: the image needs a packages-only run, so that whoever boots it
-  answers the node's questions.
-- **The VM suite** (point 11): the two hand runs as Robot cases under
-  KVM, on the nightly and the release, with bngblaster on the access
-  NIC for UPD-7.
-- **vfio-pci binding** in the installer, with its hardware proof on
-  the X520 host.
-- **release.yml's bundle step** run for real, by a dispatch without
-  publish.
+- A second box: an update of one member of a resilience group with
+  the group active on the other (the issue's resilience line).
+- An update that changes the dataplane packages, with subscribers
+  online on the other member.
 
 ## Ledger mapping
 
 | Id | Code | Test |
 | --- | --- | --- |
 | PKG-1 | release.yml "Build the packages and the bundle" | the release run |
-| PKG-2 | osvbng-vpp build/inner-build.sh, deploy/deb/build.sh | the VM suite |
-| PKG-3 | deploy/deb/frr-version, fetch-frr.sh, the exact Depends | the VM suite |
+| PKG-2 | osvbng-vpp build/inner-build.sh, deploy/deb/build.sh | tests/56-host-packages (the dry run's package list) |
+| PKG-3 | deploy/deb/frr-version, fetch-frr.sh, the exact Depends | tests/56-host-packages (the install from the bundle alone) |
 | PKG-4 | the role rule in hostupdate.stage | TestAControlPlaneOnlyHostTakesItsOwnPackages |
-| PKG-5 | the units | the VM suite |
-| PKG-6 | dataplane.preinst, hostupdate.install | the VM suite |
+| PKG-5 | the units | tests/56-host-packages "Installing Started The Control Plane And No Dataplane" |
+| PKG-6 | dataplane.preinst, hostupdate.install | tests/56-host-packages "Installing Started The Control Plane And No Dataplane" |
 | UPD-1 | hostupdate.Apply | TestAPatchUpdateRespawnsTheAgentAndKeepsVPP |
 | UPD-2 | bundle.Verify, hostupdate.stage | TestABundleThisHostCannotUseIsRefusedBeforeAnyChange |
 | UPD-3 | hostupdate.Plan | TestPlanReportsAndChangesNothing |
 | UPD-4 | hostupdate.Rollback | TestADataplaneUpdateNeedsTheOperatorsWord |
 | UPD-5 | hostupdate.revert | TestAnUnhealthyControlPlaneRollsBackByItself |
 | UPD-6 | hooks in Apply and commit | TestHooks |
-| UPD-7 | restartAndCheck's agent case | TestVPPRestartingUnderAnAgentUpdateIsAFailure, the VM suite |
+| UPD-7 | restartAndCheck's agent case | TestVPPRestartingUnderAnAgentUpdateIsAFailure, tests/56-host-packages "An Update Replaces The Control Plane And The Agent With Subscribers Online And VPP Kept" |
 | UPD-8 | ErrDataplaneRestart | TestADataplaneUpdateNeedsTheOperatorsWord |
 | UPD-9 | the journal | TestAnUnfinishedUpdateBlocksTheNextUntilRolledBack |
-| UPD-10 | - | the VM suite, to build |
+| UPD-10 | tests/56-host-packages, scripts/lab-all.sh | the nightly, which a `v*` tag starts |
 | INS-1 | Runner.runOne, the limits in steps.go | TestAStepThatHangsEndsAtItsLimit |
 | INS-2 | the beat in Runner.runOne | TestAStepThatHangsEndsAtItsLimit |
 | INS-3 | the log in Runner.Run, `logged` | TestAnUnattendedInstallOfABox, TestAFailedStepIsContinuedByTheSameCommand |
 | INS-4 | State, Runner.Run, Ask filling only empty answers | TestARerunContinuesAtTheStepThatFailed, TestAFailedStepIsContinuedByTheSameCommand |
-| INS-5 | Prompter | TestPromptsOnATerminal, TestInputThatEndsIsAnErrorNotAWait |
+| INS-5 | Prompter, askOrStop | TestPromptsOnATerminal, TestInputThatEndsIsAnErrorNotAWait, TestAnInterruptAtAQuestionEndsTheInstall, tests/56-host-packages on the serial console |
 | INS-6 | --answers | TestAnUnattendedInstallOfABox |
 | INS-7 | the pty in engine_test.go | TestPromptsOnATerminal, in the PR gate |
 | INS-8 | Installer.prepare, RebootNeeded | TestAnUnattendedInstallOfABox |
-| IMG-1 | to build | to build |
+| IMG-1 | --packages-only, deploy/image/build.sh, release.yml "Build the VM image" | TestAMachineImageIsThePackagesAndTheNodeFinishesTheInstall, tests/58-host-image |
