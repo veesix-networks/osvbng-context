@@ -12,13 +12,13 @@ ADR 0098 point 12: the Debian move, the packages, the bundle and
 
 | Piece | State | Where |
 | --- | --- | --- |
-| Debian 13 as the base of the VPP build and the UP image | Built, in suite proof | osvbng-vpp `build/`, osvbng `docker/Dockerfile.up` |
+| Debian 13 as the base of the VPP build and the UP image | Merged (osvbng-vpp #44, osvbng #551) after every lab suite and both hardware hosts' suites on it | osvbng-vpp `build/`, osvbng `docker/Dockerfile.up` |
 | The four debs | Built, installed on a VM by hand | osvbng `deploy/deb/` |
 | The bundle format, its signature, the release tool | Built, unit tested | osvbng `internal/bundle`, `cmd/bundle` |
 | `osvbng update plan, apply, rollback, status` | Built, unit tested, run on a VM by hand | osvbng `internal/hostupdate` |
 | release.yml builds the debs and the signed bundle | Written, not run | osvbng `.github/workflows/release.yml` |
-| The CP's data format stamp | To build | the CP's store |
-| `osvbng install` | To build | - |
+| The CP's data format stamp | Built, unit tested, run against a real CP | osvbng `internal/cp/dataformat` |
+| `osvbng install` | Built, unit tested with a pty, run on a VM over a terminal | osvbng `internal/hostinstall` |
 | The VM image | To build | - |
 | The VM suite (install, update, rollback, in Robot) | To build | - |
 
@@ -188,27 +188,104 @@ minute later. dpkg's timeout is ten minutes.
 Not proven: an update with subscribers online, a DPDK port on a host
 install, the GRUB drop-in across a kernel update.
 
+## The format stamp, as built
+
+`internal/cp/dataformat.Check(dir)`, called in `cmd/osvbng-cp` before
+the journal opens: a directory without `FORMAT` is stamped with
+`Current` (1), a stamp above it is refused ("written by a later
+osvbng"), anything else that is not a positive integer is refused.
+Pebble leaves the file alone in its directory (a CP started twice on
+the stamped directory serves both times). The witness mode does not
+stamp. release.yml passes the number to `bundle create` as a literal
+beside a comment naming the constant.
+
+## osvbng install, as built
+
+`internal/hostinstall`, wired in `cmd/osvbng` beside `update`.
+
+**The engine** (`engine.go`). A `Step` is a name, a time limit and a
+function that is safe to run again. `Runner.Run` runs the steps not
+recorded done: it prints `[n/5] name`, a dot every five seconds while
+the step runs, `ok` or `FAILED`; a failure names the step, the reason
+and the log and says the same command continues. A step that outlives
+its limit is abandoned with "it did not finish in <limit>" whether or
+not it honours its context. After each step the state file
+(`/var/lib/osvbng/install-state.json`: the answers, the steps done,
+the bundle they were done from) is replaced by rename. A different
+bundle clears the steps and keeps the answers.
+
+**The questions** (`wizard.go`). `Prompter.Ask` prints a question with
+its default, reads one line, explains a refused answer and asks
+again; input that ends is an error at that question. `Ask` fills only
+the answers still empty. `ReadHost` lists the interfaces from sysfs
+(name, driver, PCI address, state) and marks the one the default
+route leaves by, which is shown and never offered. An interface on
+`mlx5_core` is offered as a DPDK port by its PCI address or as a
+kernel interface; every other one is a kernel interface. Hugepages
+are asked only when a DPDK port was chosen.
+
+**The answers** (`answers.go`): role (`box`, `cp`, `up`), `node_id`,
+`logical_up`, `cp` (the control plane's address when it is not on
+loopback: where a `cp` listens, where an `up` connects), `ports`
+(role, device, kind), `cpus`, `hugepage_size`, `hugepages`.
+`Validate` refuses by field; `--answers` reads them as JSON.
+
+**The steps** (`steps.go`), every command through the update
+package's `System` and every path under a root, so they run whole in
+tests:
+
+1. check the host and the bundle: root, the signature, the bundle's
+   contents, its base and architecture against the host's, each
+   kernel port's interface present, each DPDK port's device bound to
+   `mlx5_core` or `vfio-pci` (any other driver is refused: binding is
+   not automated).
+2. install the packages: mask `vpp.service` and `frr.service` for a
+   user plane, `apt-get update`, `apt-get install` of this role's
+   debs from the extracted bundle, `systemctl daemon-reload`, keep
+   the bundle as `current.bundle` (`Updater.KeepInstalled`).
+3. write the node's settings: `up.env` whole, the `CPUAffinity`
+   drop-in, and `cp.env` for a control plane alone (the SCi and the
+   CPRi on the address given, gNMI on loopback).
+4. prepare the host: `/etc/default/grub.d/osvbng.cfg` with
+   `isolcpus=<cpus>` and the hugepage parameters, `update-grub`, a
+   reboot flagged when `/proc/cmdline` lacks any of them, and
+   `mlx5_ib` and `ib_uverbs` loaded now and at boot for a ConnectX
+   port.
+5. start the services: Redis and the control plane enabled and
+   started, the update package's control plane health wait; the user
+   plane enabled and not started, since its first start follows the
+   first commit.
+
+Two departures from ADR 0098 point 9, both smaller than what it
+describes: no oneshot unit finishes the install after the reboot,
+because nothing is left to do after it (the units are enabled and
+start at boot); and the installer isolates VPP's CPUs with
+`isolcpus`, the first of the two ways deploy/box's README names.
+
+**Proven on the test VM (2026-12-09)**, a fresh Debian 13 guest, over
+`ssh -tt`: the questions answered with two defaults and four typed
+answers; five steps ok, the package step printing its dots; `up.env`,
+the affinity drop-in and the GRUB drop-in as designed; the same
+command again printing five "done earlier"; with the state removed
+and standard input empty, an error at the first question and exit 1;
+after a configuration commit and the reboot, `isolcpus=1-3` on the
+command line, both units active, the UP associated, VPP's main thread
+on CPU 1; `osvbng update status` showing the kept bundle.
+
 ## To build
 
-- **The format stamp** (ADR 0098 point 7). The CP writes `FORMAT`
-  (one integer) in its data directory when it creates it, refuses to
-  start on a higher one, and release.yml reads the number for the
-  manifest from the same constant.
-- **`osvbng install`** (point 9). The same apply path as an update,
-  from "nothing installed": verify, the distribution's dependencies
-  through apt, the debs, then the host steps. It must keep the
-  installed bundle as `current.bundle`, so the first update has
-  something to roll back to (today a host installed by hand has
-  not). Steps, each bounded, logged and recorded in a state file:
-  preflight, bundle, packages, node answers, host preparation (the
-  GRUB drop-in, modules, vfio), `cp.env` and `up.env` and the
-  CPUAffinity drop-in, units, final check. The pty test drives the
-  prompts over an executor that records.
-- **The VM image** (point 10) and **the VM suite** (point 11): the
-  hand run above as Robot cases under KVM, on the nightly and the
-  release, with bngblaster on the access NIC for UPD-7.
-- **The hardware suites on the Debian base** before any release
-  carries packages.
+- **The VM image** (ADR 0098 point 10): Debian 13's cloud image
+  booted under KVM in release.yml, `osvbng install --answers` with a
+  role and no node of its own is not a thing the installer has yet;
+  the image needs a "packages only" run (steps 1 and 2) so whoever
+  boots it runs the node's questions.
+- **The VM suite** (point 11): the two hand runs as Robot cases under
+  KVM, on the nightly and the release, with bngblaster on the access
+  NIC for UPD-7.
+- **vfio-pci binding** in the installer, with its hardware proof on
+  the X520 host.
+- **release.yml's bundle step** run for real, by a dispatch without
+  publish.
 
 ## Ledger mapping
 
@@ -230,4 +307,12 @@ install, the GRUB drop-in across a kernel update.
 | UPD-8 | ErrDataplaneRestart | TestADataplaneUpdateNeedsTheOperatorsWord |
 | UPD-9 | the journal | TestAnUnfinishedUpdateBlocksTheNextUntilRolledBack |
 | UPD-10 | - | the VM suite, to build |
-| INS-1 to INS-8, IMG-1 | to build | to build |
+| INS-1 | Runner.runOne, the limits in steps.go | TestAStepThatHangsEndsAtItsLimit |
+| INS-2 | the beat in Runner.runOne | TestAStepThatHangsEndsAtItsLimit |
+| INS-3 | the log in Runner.Run, `logged` | TestAnUnattendedInstallOfABox, TestAFailedStepIsContinuedByTheSameCommand |
+| INS-4 | State, Runner.Run, Ask filling only empty answers | TestARerunContinuesAtTheStepThatFailed, TestAFailedStepIsContinuedByTheSameCommand |
+| INS-5 | Prompter | TestPromptsOnATerminal, TestInputThatEndsIsAnErrorNotAWait |
+| INS-6 | --answers | TestAnUnattendedInstallOfABox |
+| INS-7 | the pty in engine_test.go | TestPromptsOnATerminal, in the PR gate |
+| INS-8 | Installer.prepare, RebootNeeded | TestAnUnattendedInstallOfABox |
+| IMG-1 | to build | to build |
