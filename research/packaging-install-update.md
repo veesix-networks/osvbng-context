@@ -273,32 +273,32 @@ existing ADRs impose on it.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| PKG-1 | A release publishes everything a box installs from, built by release.yml from the tag: no artifact is uploaded by hand | v0 #139 | open | - |
-| PKG-2 | The dataplane a box installs is the patched VPP with the osvbng plugins of that release, and the package system can tell one release's build from another's | fact 2, ADR 0012 | open | - |
-| PKG-3 | FRR is installed at the version the release was tested with | ADR 0038 point 2 | open | - |
-| PKG-4 | The CP and the UP install separately and together: one box, a pair, a UP at a site with the CP elsewhere | ADR 0086 | open | - |
-| PKG-5 | Nothing installed needs Docker or Kubernetes to run | ADR 0086 | open | - |
-| PKG-6 | Installing the packages never starts a dataplane the agent did not launch | fact 3, ADR 0015 | open | - |
-| INS-1 | The installer never waits without bound: every step has a timeout | Brandon, v0 #268 | open | - |
-| INS-2 | Every step shows progress while it runs | Brandon | open | - |
-| INS-3 | Every step writes to a log file, and a failure names the step, the reason and the log | Brandon | open | - |
-| INS-4 | The installer can be interrupted at any step and rerun: a completed step is not repeated and an answer is not asked twice | Brandon | open | - |
-| INS-5 | The installer's prompts read the terminal it was started on and work on a serial console; nothing is piped into a shell | v0 #268 | open | - |
-| INS-6 | An install with every answer supplied up front asks nothing | the VM image, CI | open | - |
-| INS-7 | An automated install driven through a pty runs in CI | Brandon | open | - |
-| INS-8 | A step that needs a reboot (hugepages, isolated CPUs on the kernel command line) says so, and the install continues after it | deploy/box README | open | - |
-| UPD-1 | A patch or minor version is applied in place by one command, with no manual step | Brandon | open | - |
-| UPD-2 | An update is verified against the project's release key before anything on the box changes | v0 pkg/upgrade | open | - |
-| UPD-3 | Every update has a dry run that reports the versions, what restarts and whether forwarding stops, and changes nothing | Brandon | open | - |
-| UPD-4 | Every update can be rolled back by one command to the version before it | Brandon | open | - |
-| UPD-5 | An update whose health check fails rolls back by itself | Brandon | open | - |
-| UPD-6 | An update carries pre and post hooks, verified with it | Brandon | open | - |
-| UPD-7 | Subscribers stay up across an update that does not change the dataplane: VPP's PID is the same before and after | Brandon, ADR 0022 | open | - |
-| UPD-8 | An update that restarts the dataplane says so in the dry run and is refused without the operator's explicit word | ADR 0049 | open | - |
-| UPD-9 | An update interrupted part way is visible afterwards and the next one is refused until it is rolled back or finished | v0 pkg/upgrade | open | - |
-| UPD-10 | The update's VM suite runs in CI, on the release | v0 tests/41 README | open | - |
+| PKG-1 | A release publishes everything a box installs from, built by release.yml from the tag: no artifact is uploaded by hand | v0 #139 | done | release.yml dispatched without publish, run 48218375532 (2026-12-09): the debs, the signed bundle and the VM image |
+| PKG-2 | The dataplane a box installs is the patched VPP with the osvbng plugins of that release, and the package system can tell one release's build from another's | fact 2, ADR 0012 | done | tests/56-host-packages (the dry run's package list) |
+| PKG-3 | FRR is installed at the version the release was tested with | ADR 0038 point 2 | done | tests/56-host-packages (the install from the bundle alone) |
+| PKG-4 | The CP and the UP install separately and together: one box, a pair, a UP at a site with the CP elsewhere | ADR 0086 | done | TestAControlPlaneOnlyHostTakesItsOwnPackages |
+| PKG-5 | Nothing installed needs Docker or Kubernetes to run | ADR 0086 | done | tests/56-host-packages "Installing Started The Control Plane And No Dataplane" |
+| PKG-6 | Installing the packages never starts a dataplane the agent did not launch | fact 3, ADR 0015 | done | tests/56-host-packages "Installing Started The Control Plane And No Dataplane" |
+| INS-1 | The installer never waits without bound: every step has a timeout | Brandon, v0 #268 | done | TestAStepThatHangsEndsAtItsLimit |
+| INS-2 | Every step shows progress while it runs | Brandon | done | TestAStepThatHangsEndsAtItsLimit |
+| INS-3 | Every step writes to a log file, and a failure names the step, the reason and the log | Brandon | done | TestAnUnattendedInstallOfABox, TestAFailedStepIsContinuedByTheSameCommand |
+| INS-4 | The installer can be interrupted at any step and rerun: a completed step is not repeated and an answer is not asked twice | Brandon | done | TestARerunContinuesAtTheStepThatFailed, TestAFailedStepIsContinuedByTheSameCommand |
+| INS-5 | The installer's prompts read the terminal it was started on and work on a serial console; nothing is piped into a shell | v0 #268 | done | TestPromptsOnATerminal, TestInputThatEndsIsAnErrorNotAWait, TestAnInterruptAtAQuestionEndsTheInstall, tests/56-host-packages on the serial console |
+| INS-6 | An install with every answer supplied up front asks nothing | the VM image, CI | done | TestAnUnattendedInstallOfABox |
+| INS-7 | An automated install driven through a pty runs in CI | Brandon | done | TestPromptsOnATerminal, in the PR gate |
+| INS-8 | A step that needs a reboot (hugepages, isolated CPUs on the kernel command line) says so, and the install continues after it | deploy/box README | done | TestAnUnattendedInstallOfABox |
+| UPD-1 | A patch or minor version is applied in place by one command, with no manual step | Brandon | done | TestAPatchUpdateRespawnsTheAgentAndKeepsVPP |
+| UPD-2 | An update is verified against the project's release key before anything on the box changes | v0 pkg/upgrade | done | TestABundleThisHostCannotUseIsRefusedBeforeAnyChange |
+| UPD-3 | Every update has a dry run that reports the versions, what restarts and whether forwarding stops, and changes nothing | Brandon | done | TestPlanReportsAndChangesNothing |
+| UPD-4 | Every update can be rolled back by one command to the version before it | Brandon | done | TestADataplaneUpdateNeedsTheOperatorsWord |
+| UPD-5 | An update whose health check fails rolls back by itself | Brandon | done | TestAnUnhealthyControlPlaneRollsBackByItself |
+| UPD-6 | An update carries pre and post hooks, verified with it | Brandon | done | TestHooks |
+| UPD-7 | Subscribers stay up across an update that does not change the dataplane: VPP's PID is the same before and after | Brandon, ADR 0022 | done | TestVPPRestartingUnderAnAgentUpdateIsAFailure, tests/56-host-packages "An Update Replaces The Control Plane And The Agent With Subscribers Online And VPP Kept" |
+| UPD-8 | An update that restarts the dataplane says so in the dry run and is refused without the operator's explicit word | ADR 0049 | done | TestADataplaneUpdateNeedsTheOperatorsWord |
+| UPD-9 | An update interrupted part way is visible afterwards and the next one is refused until it is rolled back or finished | v0 pkg/upgrade | done | TestAnUnfinishedUpdateBlocksTheNextUntilRolledBack |
+| UPD-10 | The update's VM suite runs in CI, on the release | v0 tests/41 README | done | the nightly, which a `v*` tag starts |
 | UPD-11 | Containers and Helm keep updating by image tag | Brandon | n/a | unchanged by this work |
-| IMG-1 | The VM image is built from the release's own packages by the same install code, never by a second set of scripts | v0 Packer scripts | open | - |
+| IMG-1 | The VM image is built from the release's own packages by the same install code, never by a second set of scripts | v0 Packer scripts | done | TestAMachineImageIsThePackagesAndTheNodeFinishesTheInstall, tests/58-host-image |
 
 ## Options left open, and what the research says
 
