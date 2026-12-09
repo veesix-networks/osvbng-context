@@ -275,10 +275,10 @@ on CPU 1; `osvbng update status` showing the kept bundle.
 ## To build
 
 - **The VM image** (ADR 0098 point 10): Debian 13's cloud image
-  booted under KVM in release.yml, `osvbng install --answers` with a
-  role and no node of its own is not a thing the installer has yet;
-  the image needs a "packages only" run (steps 1 and 2) so whoever
-  boots it runs the node's questions.
+  booted under KVM in release.yml with the packages installed and no
+  node settings. The installer cannot stop after its second step
+  yet: the image needs a packages-only run, so that whoever boots it
+  answers the node's questions.
 - **The VM suite** (point 11): the two hand runs as Robot cases under
   KVM, on the nightly and the release, with bngblaster on the access
   NIC for UPD-7.
