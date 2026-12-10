@@ -124,7 +124,7 @@ CPU). A NAT subscriber is two entities and one more call.
 | CAS-2 | What a session names (its NatMapping, an L2TP session's tunnel) is in the dataplane before the session is offered, and leaves after it | M3; design/cgnat.md "As built"; UAR-2 | done | TestBatchAppliesItsMappingsTogetherBeforeItsSessions; TestBatchAppliesATunnelBeforeItsSessions; TestBatchDeletesItsMappingsAfterItsSessions; TestRestoreAndSweepFollowTheOrder |
 | CAS-3 | Two mappings that name one inside address are applied in the order sent, the second refused by name | M3; nat.go (one mapping per table and address) | done | TestBatchAppliesTheMappingsOfOneAddressInOrder |
 | CAS-4 | An allocation does not search an address that a search found without a free block until one of its blocks can be free | M4 | done | TestAllocatorFindsABlockReleasedAfterASearchFoundNone; TestAllocatorRestsAReleasedBlock |
-| CAS-5 | A packet this node delivers to itself is passed on the worker it arrived on, whatever it carries | M5; rfc2131 4.4.6 | open | - |
+| CAS-5 | A packet this node delivers to itself is passed on the worker it arrived on, whatever it carries | M5; rfc2131 4.4.6 | done | osvbng-vpp #48 (cgnat-in2out); tests/55-scale-mlx5, every wave holds only with no packet handed between workers (`nat_handoffs`), three consecutive runs, 8 of 8; tests/36-cgnat-ipoe, tests/37-cgnat-pppoe, tests/39-cgnat-vrf-bypass and tests/40-cgnat-icmp green on the same images |
 | CAS-6 | One wave of 50,000 NAT subscribers holds: the dataplane has every session and mapping, and none after the release | M1 | done | tests/55-scale-mlx5 "IPoE Subscribers With A NAT Mapping Ramp Until A Wave Does Not Hold", three consecutive runs of the whole suite, 8 of 8 each: installed in 31, 33 and 38 s, released in 32, 27 and 24 s, no session or mapping left (main: 129 s, 135 s) |
 | CAS-7 | Every wave of tests/55 waits for the dataplane to hold it before it is stopped, and records the time | M1, M7 | done | tests/55-scale-mlx5 (`seconds_to_installed`), the same three runs: IPoE 31, 32, 30 s (full in 25, 26, 23); PPPoE 51, 52, 46 s (46, 49, 39); 100,000 of both 92, 81, 83 s (66, 66, 67) |
 
@@ -151,8 +151,11 @@ is still the lowest. A free list per pool would reorder nothing either
 but is a second structure to keep true across a pool's reshape.
 
 (d) **The local-destination test before the handoff in cgnat-in2out**
-(CAS-5): one FIB lookup for each packet that would be handed off,
-priced by the plugin's handoff rows before it merges. The owner's own
+(CAS-5). A FIB lookup for each packet that would be handed off cost
+the senders about 20 clocks a packet paced (300 to 321 before, 329 to
+337 with it). Brandon chose (2026-12-10, through the question tool)
+the table's own interface addresses first, kept from ip4's address
+callbacks, with the FIB only to confirm a match: 317 to 320. The owner's own
 test moves ahead of the classification for what is not a flow, so a
 packet's fate does not depend on the worker it arrived on. The other
 ways were a set of this node's addresses kept beside the FIB, which is
