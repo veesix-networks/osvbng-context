@@ -78,6 +78,19 @@ uplink exactly as `reconcileCircuit` does on a circuit (`coreIf.Punts`
 in the registry, cleared before the interface is deleted, as the
 circuit's are, because the plugin keys its bitmap by index).
 
+The client's side is every DHCPv4 frame of the circuit, not only what
+is addressed to this node (ADR 0039's amendment of 2026-12-10, point
+11; research/dhcp-relay-at-scale.md RLS-2 to RLS-5). A RENEWING
+DHCPREQUEST and a DHCPRELEASE are unicast to the server that leased
+the address (rfc2131 4.3.2, 4.4.6), which under RELAY is the upstream:
+local delivery never sees them and the FIB would carry them there
+past the relay. bng-ipoe-input therefore hands every DHCPv4 client
+message (UDP 68 to 67), from a session's address with the session's
+MAC or from an address without a session, to bng_punt's DHCPv4 node
+itself, after the UDP checksum and length checks ip4-local would have
+made; DH4-46's "the UP punts every DHCPv4 frame on the circuit" holds
+from there.
+
 `toUpFrame` resolves the descriptor's `sw_if_index` against the
 registry's core interfaces first: a match is a
 `CircuitRef{arrival: core_interface}` with no `ac_id`; otherwise the

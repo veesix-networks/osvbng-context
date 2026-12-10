@@ -295,3 +295,27 @@ discipline, so not a new decision:
 16. What is shed is counted over the server's life, past the end of
     the stream that shed it, and read as the reason "frame to the user
     plane dropped: send queue full" of subscriber-management/drops.
+
+Found by the relay wave of the same suite and decided the same day
+(Brandon, 2026-12-10, through the question tool, the recommendation
+taken; research/dhcp-relay-at-scale.md M1 and M2):
+
+17. A frame redirected from the core side (ADR 0039 point 2) is
+    queued on the worker the hash of its whole payload names, not on
+    its Ethernet source's as point 7 has every punt. The source of
+    such a frame is the next hop's MAC, one address for every reply of
+    every server, so they shared one worker and its share of one
+    queue: 1,000 relayed subscribers came up at 44 a second with
+    about 3,000 replies shed. Two replies for one client may now run
+    on two workers; the per-subscriber lock serializes them, and a
+    server's replies to one client follow each other by cause. Naming
+    the client in the frontend (chaddr, the DHCPv6 peer address) would
+    keep point 7's order strictly, for a parse on the stream's receive
+    goroutine and a method on every frontend; not chosen.
+18. So a frontend that handles a frame from the core side reads what
+    it acts on as the subscriber key's one holder. The relay read its
+    transaction record ahead of the lock, for the key, and acted on
+    that copy; with two servers answering one request on two workers
+    the later reply wrote the record without the earlier one's offer
+    (tests/14, 12 of 38 failed on point 17 alone). It reads the record
+    again under the lock.
