@@ -181,3 +181,16 @@ outstanding:10000` on VM 124, the relay wave among its cases, three
 consecutive runs at the defaults with every case passing; tests/14,
 04, 06 and 17 green; bng-ipoe-input's Clocks/Packet on the forward
 path before and after.
+
+As built (osvbng with the amendments of 2026-12-10 to ADR 0039 and
+ADR 0010, osvbng-vpp #50), three consecutive runs at the defaults, 12
+of 12 each and no frame shed in any wave. The relay wave of 50,000
+full in 44, 43 and 45 s, installed in 44, 43 and 46 s, released in
+71, 54 and 32 s. The others beside it, installed: IPoE 28, 23, 25 s;
+PPPoE 47, 50, 46 s; IPoE with NAT 27, 26, 32 s; L2TP 68, 66, 67 s;
+VXLAN 36, 32, 33 s; 100,000 mixed 68, 87, 76 s. tests/14-dhcp-relay-
+proxy 38 of 38, tests/06-dhcpv4-client 13 of 13, tests/04-ipoe-local
+14 of 14, tests/17-ipoe-families 11 of 11 on the same images.
+bng-ipoe-input's forward path, saturated, the same host: 34.9 clocks a
+packet before and 36.2 after, the rig's stream UDP (osvbng-vpp
+plugins/bng_ipoe/docs/PERF.md).
