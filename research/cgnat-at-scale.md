@@ -116,6 +116,22 @@ core of VPP's main thread (ADR 0050 point 8, ADR 0101). The agent used
 every punted and injected frame of the ramp there (23 percent of its
 CPU). A NAT subscriber is two entities and one more call.
 
+M8. **With accounting on, the counter read is a call and a barrier a
+subscriber, and one call a read as built** (2026-12-10, osvbng
+b35bf377). 50,000 NAT subscribers under RADIUS (`-v aaa:radius`), held
+for 200 s at the default 60 s `stats-interval`, the agent's VPP calls
+counted by method (bpftrace on `govppClient`). Each session reports 60
+s after it was set up, so a wave set up over 30 s reports over 30 s of
+every minute. Before: 350,917 `cgnat_mapping_counters` calls in the
+run beside 35,969 session reads, up to 3,300 a second, each a round
+trip and a barrier on the workers; the agent at up to 13 percent of
+its CPU. With `cgnat_mapping_counters_dump` (cgnat 1.4) naming every
+mapping of a read: 33,490 calls beside 34,043 session reads, one for
+one, and the agent at up to 7 percent. Nothing was late or lost in
+either. A read here names about six sessions because their report
+times are spread; a release or a resync names hundreds at once and is
+where the call a mapping cost most (16,591 calls in 5 s at the stop).
+
 ## Requirement ledger
 
 | Id | Requirement | Source | Status | Evidence |
@@ -127,6 +143,7 @@ CPU). A NAT subscriber is two entities and one more call.
 | CAS-5 | A packet this node delivers to itself is passed on the worker it arrived on, whatever it carries | M5; rfc2131 4.4.6 | done | osvbng-vpp #48 (cgnat-in2out); tests/55-scale-mlx5, every wave holds only with no packet handed between workers (`nat_handoffs`), three consecutive runs, 8 of 8; tests/36-cgnat-ipoe, tests/37-cgnat-pppoe, tests/39-cgnat-vrf-bypass and tests/40-cgnat-icmp green on the same images |
 | CAS-6 | One wave of 50,000 NAT subscribers holds: the dataplane has every session and mapping, and none after the release | M1 | done | tests/55-scale-mlx5 "IPoE Subscribers With A NAT Mapping Ramp Until A Wave Does Not Hold", three consecutive runs of the whole suite, 8 of 8 each: installed in 31, 33 and 38 s, released in 32, 27 and 24 s, no session or mapping left (main: 129 s, 135 s) |
 | CAS-7 | Every wave of tests/55 waits for the dataplane to hold it before it is stopped, and records the time | M1, M7 | done | tests/55-scale-mlx5 (`seconds_to_installed`), the same three runs: IPoE 31, 32, 30 s (full in 25, 26, 23); PPPoE 51, 52, 46 s (46, 49, 39); 100,000 of both 92, 81, 83 s (66, 66, 67) |
+| CAS-8 | The NAT counters of the sessions of one read are read in one call per chunk of mappings, each session carrying its own mapping's; a session without a mapping names none, and one the plugin does not answer for carries none | M8; ADR 0097 | done | TestNatCountersOfManySessionsAreOneCallPerChunk; TestSessionCountersCarryNat; TestGovppClientCgnat |
 
 ## Options the spec leaves open, and the choice
 
@@ -197,3 +214,10 @@ The tests named in the ledger; tests/55-scale-mlx5 whole, three
 consecutive runs on the mlx5 host; tests/36-cgnat-ipoe,
 tests/37-cgnat-pppoe, tests/47-l2tp-radius and tests/11-ipoe-radius
 there for the regrouped apply.
+
+M8 as built (osvbng-vpp #51, cgnat 1.4, and the driver that names
+every mapping of a read): tests/55 whole at the defaults, three
+consecutive runs, 12 of 12 each; the NAT wave of 50,000 installed in
+23, 24 and 28 s and released in 19, 25 and 27 s. tests/36-cgnat-ipoe
+18 of 18, tests/37-cgnat-pppoe 13 of 13, tests/39-cgnat-vrf-bypass 10
+of 10, tests/40-cgnat-icmp 15 of 15 on the same images.
