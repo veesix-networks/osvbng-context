@@ -1640,6 +1640,27 @@ mirror.
 
 ## The journal
 
+Since ADR 0103 the tunnel's record holds neither its queue nor its
+calls: each queued message is a `KIND_L2TP_MESSAGE` record
+(`L2tpMessageRecord`: the tunnel's id, the message as sent, its Ns),
+keyed `<tunnel id>/m/<Ns>`, and each call in its exchange a
+`KIND_L2TP_CALL` record (`L2tpCallRecord`: the tunnel's id and the
+call), keyed `<tunnel id>/c/<subscriber key>`. One write appends the
+deletions of acknowledged messages, the new messages, the changed
+calls and the deletions of calls that left, then the tunnel's record
+(`record.go`, `write`), so a crash never keeps a tunnel record ahead
+of what it counts. A restore makes each tunnel record whole from them
+first (`assemble`): the queue oldest first across the wrap of the
+sequence space, Ns read forward from the last message when a tunnel
+record was lost behind it, anything of a tunnel with no record
+removed, and a record of before ADR 0103 written again in the new
+shape (`reshape`). What follows describes the record as a restore
+reads it once it is whole. Tests:
+`TestAMessageAndACallAreWrittenOnceWhateverTheTunnelHolds`,
+`TestARestoreMakesEachTunnelRecordWholeFromItsMessagesAndCalls`, and
+every restore case of `record_test.go` and `restore_test.go`, which
+run over the new records.
+
 `KIND_L2TP_TUNNEL`, keyed by the tunnel's entity id, body
 `L2tpTunnelRecord` (ADR 0070 point 1): the entity id, the role, the
 resilience group, the circuit (LNS) or nothing (LAC), the network

@@ -2,7 +2,9 @@
 
 - Status: Accepted (2026-12-01, Brandon: D2 and D4 of
   research/l2tp.md and Q3, Q12 and Q14 of the grilling for osvbng
-  #533, through the question tool, every recommendation taken)
+  #533, through the question tool, every recommendation taken); point 1's queue and calls as
+  members of the tunnel record superseded by ADR 0103 (each a record
+  of its own)
 - Date: 2026-12-01
 - Deciders: Brandon
 - Amended by: ADR 0081 (point 1: the Call Serial Number counter is
