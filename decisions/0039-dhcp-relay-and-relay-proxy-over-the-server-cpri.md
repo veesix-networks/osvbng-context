@@ -197,3 +197,36 @@ forwarded untouched.**
 - **UP-local allocation from delegated ranges:** rejected; no UP
   allocates (Q9), the CP's allocator is per shard and the server
   allocates under relay.
+
+## Amendment (2026-12-10): a client's DHCPv4 message is the control plane's whatever its destination
+
+The relay was built on the UP punting every DHCPv4 frame of a circuit
+(DH4-46: "where the UP punts every DHCPv4 frame on the circuit the
+relay applies DH4-32 to DH4-45 to the unicast ones unchanged, as
+TR-459 snoops the RENEW"). It did not. bng_punt's DHCPv4 node is
+reached by local delivery, and a RENEWING DHCPREQUEST and a
+DHCPRELEASE are unicast to the server that leased the address
+(rfc2131 4.3.2, 4.4.5, 4.4.6), which under RELAY is not this node:
+the FIB carried them to the server past the control plane. The relay
+wave of tests/55 found it (research/dhcp-relay-at-scale.md M3 to M5):
+no release ended a session, and on a 60 s lease a session lost its
+IPv4 address at the first expiry although its client had renewed
+three times. tests/14's scripted client broadcast its release, so the
+suite never met the case. Decided (Brandon, 2026-12-10, through the
+question tool, the recommendation taken):
+
+11. The dataplane hands every DHCPv4 client message (UDP 68 to 67)
+    arriving on a circuit to the control plane, whatever its
+    destination: from a session's address with the session's MAC, and
+    from an address without a session. It is not forwarded. In VPP
+    this is a branch of bng-ipoe-input to bng_punt's DHCPv4 node, with
+    the UDP checksum and length checked there as ip4-local checks
+    them, the packet no longer passing it. The relay then treats a
+    unicast as it treats a broadcast: giaddr filled, the server's
+    answer back through giaddr (rfc2131 4.1), the binding refreshed at
+    the ACK, the session ended at a RELEASE. Any other UP owes the
+    same for a circuit that punts DHCPV4; it needs no contract field.
+12. rfc5107's Server Identifier Override is not sent. It solves the
+    same for a server that honours it and nothing for one that does
+    not, and point 11 holds with any server. Reopened by a server that
+    refuses a renewal carrying giaddr.
