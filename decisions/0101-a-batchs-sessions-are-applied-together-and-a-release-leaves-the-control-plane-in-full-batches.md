@@ -1,6 +1,7 @@
 # ADR 0101 - A batch's sessions are applied together, and a release leaves the control plane in full batches
 
-- Status: Accepted
+- Status: Accepted; point 6 narrowed by ADR 0102 to an agent that
+  shares the main thread's CPU
 - Date: 2026-12-09
 - Deciders: Brandon
 
