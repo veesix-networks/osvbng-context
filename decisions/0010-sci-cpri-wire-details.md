@@ -272,3 +272,26 @@ first packet of every flow received, and the quiet box 10 of 10. The
 reply still does not wait for the install (ADR 0033 point 4); the
 premise that the two are milliseconds apart on one node now holds
 whatever the disk does.
+
+## Amendment (2026-12-10): the CP's send queue is the egress ring's depth, and counted
+
+The other direction of the amendment of 2026-10-30. The CP queued the
+frames it writes for a UP behind that UP's stream in 256 slots, shed
+the oldest when they were full, and nothing read the count, so
+"counters in both directions" did not hold on the CP. tests/55 with
+50,000 subscribers inside a VXLAN terminator at 5,000 a second found
+the cost (research/vxlan-at-scale.md M5 to M8): 466 to 2,771 frames
+shed a wave, a CHAP Success and the two NCP requests behind it lost
+together and the subscriber left to its 10 s retry, with the agent at
+half a CPU and the CP at a quarter of the box. The queue overflowed on
+the bursts of 32 punt workers, not on a slow sender. Within this ADR's
+discipline, so not a new decision:
+
+15. The CP's send queue toward a UP is bng_punt's default egress ring,
+    4,096 frames: the CP holds as many as the dataplane takes in one
+    go, as point 11 has the UP hold the punt ring's. Full still sheds
+    the oldest. Five waves on the change shed nothing, and a clear of
+    25,000 PPPoE sessions at once reached every client.
+16. What is shed is counted over the server's life, past the end of
+    the stream that shed it, and read as the reason "frame to the user
+    plane dropped: send queue full" of subscriber-management/drops.
