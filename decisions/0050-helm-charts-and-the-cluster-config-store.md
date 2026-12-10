@@ -5,7 +5,9 @@
   taken); point 10's "the four capabilities suffice" superseded by ADR
   0051 (tun and vhost-net from a device plugin); point 9's "optional
   while ports are af_packet" amended by ADR 0052 point 8 (hugepages
-  mandatory with a DPDK port)
+  mandatory with a DPDK port); point 8's "the agent pinned to the main
+  core" amended by ADR 0102 (the agent moves to the CPUs VPP leaves
+  spare)
 - Date: 2026-11-03
 - Deciders: Brandon
 
