@@ -196,3 +196,20 @@ binding.**
   would share it.
 - **DF set by default, or mandatory:** silent loss on a small core
   MTU, or one more required leaf in every profile.
+
+## Amendment (2026-12-10): the receive window defaults to 16
+
+Point 3 gave the receive window the protocol's default, 4 (rfc2661
+4.4.3 is what a peer assumes when the AVP is absent, not what an
+implementation should offer). tests/55's L2TP wave showed what 4
+costs: a peer places four calls a tunnel at a time, and 50,000
+tunnelled subscribers over four tunnels took 68 s where 16 took 52 s
+and 64 and 256 no less (research/l2tp-at-scale.md M8, M9). Decided
+(Brandon, 2026-12-10, through the question tool, the recommendation
+taken, over 64 and over keeping 4 with a line in the docs):
+
+15. `receive-window` defaults to 16, a product default with its reason
+    in the leaf, as point 3 has the dead time's. It is what we send in
+    the SCCRQ and the SCCRP; a tunnel already up keeps the window it
+    was set up with. What we assume of a peer that sends none stays 4
+    (L2TP-130).

@@ -102,6 +102,15 @@ second a tunnel at best; 50,000 over four tunnels in 68 s is 735 a
 second. Our Receive Window Size is 4, rfc2661's default (4.4.3). It
 is a setting of the tunnel profile and is the next thing to measure.
 
+M9. **At 16 the window stops bounding it** (2026-12-10, osvbng
+5cc1a230). The same wave of 50,000 with the tunnel profile's
+`receive-window` committed between waves, two waves each: 4 full and
+installed in 69 and 68 s; 16 in 52 and 53 s; 64 in 51 and 55 s; 256 in
+53 and 54 s. Released in 16 to 22 s whatever the window, 93
+retransmissions over the eight waves. Past 16 the wave is the plain
+PPPoE wave's (46 to 50 s for 50,000 terminated here), which is the
+control plane's own setup rate.
+
 ## Requirement ledger
 
 | Id | Requirement | Source | Status | Evidence |
@@ -113,6 +122,7 @@ is a setting of the tunnel profile and is the next thing to measure.
 | LSC-5 | A tunnel that ends leaves no message and no call record behind | M5 | done | TestAMessageAndACallAreWrittenOnceWhateverTheTunnelHolds |
 | LSC-6 | The data format is 2; format 1 is read and stamped forward; the way back folds every tunnel's messages and calls into its record, and a rollback of the packages runs it on the stopped control plane before the older packages go in | ADR 0098 point 7 | done | TestTheWayBackToFormat1FoldsMessagesAndCallsIntoTheirTunnelRecords; TestATakeoverResumesATunnelFromARecordOfBefore; TestBackConvertsOneFormatAtATimeAndStampsBehindEachStep; TestAnEarlierFormatIsReadAndStampedForward; TestConvertDataToTakesTheDataBackAndExits; TestRollbackConvertsNewerDataBackOrIsRefused |
 | LSC-7 | One wave of 50,000 tunnelled PPPoE subscribers holds at the defaults: the dataplane's tunnels carry every session, and none after the release | M1, M3, M7 | done | tests/55-scale-mlx5 "PPPoE Subscribers Tunnelled To An LNS Ramp Until A Wave Does Not Hold", three consecutive runs (Exit) |
+| LSC-8 | The receive window a tunnel profile advertises defaults to 16 | M9; ADR 0075 amendment of 2026-12-10 | done | TestTunnelProfileDefaultsAreTheSpecs; tests/55-scale-mlx5's L2TP wave at the defaults (Exit) |
 
 ## Options the spec leaves open, and the choice
 
@@ -173,3 +183,10 @@ The way back on the lab's own journal, after a wave of 50,000 (71 s):
 the control plane stopped, `osvbng-cp -convert-data-to 1` stamped 1,
 the control plane started again on it, stamped 2 and converged, and a
 wave of 10,000 held in 21 s.
+
+With `receive-window` 16 by default (ADR 0075's amendment of
+2026-12-10), three consecutive runs of tests/55 whole at the
+defaults, 12 of 12 each: the L2TP wave of 50,000 full and installed
+in 53, 48 and 51 s, released in 22, 17 and 16 s. tests/45-l2tp-lac 16
+of 16, tests/46-l2tp-lns 28 of 28, tests/47-l2tp-radius 15 of 15,
+tests/48-l2tp-switchover 20 of 20 on the same images.
