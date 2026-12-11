@@ -997,6 +997,12 @@ module: osvbng-l2tp
        |        +--ro ncp-finished?                uint64
        |        +--ro dhcpv6-releases?             uint64
        |        +--ro dhcpv6-declines?             uint64
+       |        +--ro dhcpv6-relay-forwards?       uint64
+       |        +--ro dhcpv6-forward-failures?     uint64
+       |        +--ro dhcpv6-relayed-advertises?   uint64
+       |        +--ro dhcpv6-relayed-replies?      uint64
+       |        +--ro dhcpv6-proxy-answered-locally? uint64
+       |        +--ro dhcpv6-proxy-retired?        uint64
        +--ro drops
        |  +--ro drop* [reason]
        |     +--ro reason   -> ../state/reason
@@ -2858,6 +2864,14 @@ session's IPv6 was SLAAC from the RA the member sends by itself.
   pppoe leaves' names. The drop reason `dropped: ipv6 datagram,
   dhcpv6 is not served on an l2tp session` is gone; the pppoe
   reasons take its place.
+- **Relay and proxy (ADR 0106).** An l2tp profile's ipv6 `mode` RELAY
+  or PROXY relays a session's DHCPv6 as a PPPoE session's is
+  (design/pppoe-and-radius.md "DHCPv6 relay and proxy inside the
+  session"): from the first IPv6 address of the tunnel group
+  circuit's unnumbered interface, with the circuit as the
+  Interface-Id and no Client Link-Layer Address. The six
+  `dhcpv6-relay-*`, `dhcpv6-relayed-*` and `dhcpv6-proxy-*` counters
+  are the pppoe leaves' names.
 - **After a CP restart** the rebuilt session takes its
   `Dhcpv6Evidence` from the record, as a PPPoE session does, and a
   Renew is served from the journaled binding.

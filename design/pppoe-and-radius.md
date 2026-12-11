@@ -1175,6 +1175,75 @@ rule are mechanism recorded in the ADR amendments.
 | PP-108, PP-109 | `accept.go`: Framed-IPv6-Prefix below /128 as the SLAAC prefix, Framed-IPv6-Pool as the SLAAC pool, the IA_NA fallback gone; the local user's leaves | `TestAcceptReadsTheIPv6Attributes`, `TestLocalUserIPv6Leaves`; tests/06 "RADIUS Assigns The SLAAC And Delegated Prefixes By Attribute" and the pools by name in "The Veesix VSA Selects The Service Profile And An Idle Session Ends With Idle-Timeout" |
 | PP-110 | n/a, binds the CPE | research/pppoe.md |
 
+### DHCPv6 relay and proxy inside the session (ADR 0106)
+
+The in-band server answers from the control plane's records. Under a
+profile whose ipv6 `mode` is RELAY or PROXY the same entry point
+(`dhcpv6.ServePPP`) forwards the message upstream, and the answer comes
+back from the core side. This holds for a PPPoE session and for an
+L2TP LNS session alike: the relay is one implementation in
+`internal/cp/dhcpv6`, and each frontend gives it the session's facts
+(`dhcpv6.PPPLink`) and its session (`dhcpv6.PPPSession`).
+
+- **The leaves.** `osvbng-ppp`'s ipv6 grouping: `mode`,
+  `dhcpv6-server`, `transaction-timeout`, `remote-id`,
+  `subscriber-id`, `client-link-layer-address`, `client-lease`.
+  `dhcpv6.RelayLeaves` decodes them, `VerifyRelay` holds the mode to
+  its companions for both profiles, `Apply` puts them on the engine's
+  `Delivery`.
+- **The gateway.** Each frontend's view reads the first IPv6 address
+  of the circuit's unnumbered interface and that interface's instance.
+  None, and `relayPPP` drops and counts.
+- **Client to server (`ppprelay.go`, `relayPPP`).** In order: a
+  Relay-forward from the peer is dropped; the 16.x validation (any
+  server under RELAY, ours under PROXY); the gateway; the proxy's
+  local answers through the in-band server (`servePPP`) with the
+  capped delivery; what the provider named, counted at the Solicit;
+  the proxy's swap of the Server Identifier; the record; the forward
+  to every server through `FrameContext.Route`; a Release or Decline
+  freeing its arms and narrowing the session.
+- **The record (`ppptx.go`).** `dhcp6ppptx` in the shard's Redis, by
+  the gateway, the peer-address and the transaction-id, with an index
+  by key. It names the frontend (`Access`) and the client's DUID.
+- **Server to client.** The uplink's DHCPV6 punt reaches the ipoe
+  frontend, whose `upstream6` offers a reply that is no transaction of
+  its own (`FrameContext.OfferReply`). A frontend that implements
+  `pipeline.ReplyTaker` calls `dhcpv6.UpstreamPPP`, which takes the
+  frame only when the record names that frontend, and the frontend
+  finds the session by the record's key, takes the key's
+  serialization and the session's mutex and runs `upstreamPPP`: the
+  record again, the DUID, the peer, then the Advertise's hold, the
+  Reply's `Grant6` and `Bind6` and the session's `BindDhcpv6`, the
+  delivery through the session's `Send`.
+- **A reply for a session this replica does not hold** is dropped and
+  counted: a session is rebuilt by a frame of its own, which carries
+  its circuit, and the client's retransmission is one.
+- **The redirect.** `netinst.relayingInstances` reads the pppoe and
+  l2tp profiles' ipv6 mode beside the ipoe profiles' and puts DHCPV6
+  on the uplinks of the circuit's instance.
+- **What moved.** The reading of a grant, the proxy's lifetimes and
+  rewrites and the retired arms are `internal/cp/dhcpv6/proxy.go`; the
+  ipoe frontend's relay half calls them.
+
+Resilience (rule 10): the record is in Redis and names a key, the
+binding is journaled, the gateway is the group's, and the delivery
+leaves through the session's group's active member. A switchover
+between a forward and its reply costs a retransmission when the
+session is not yet rebuilt on the new replica.
+
+| Id | Where | Evidence |
+| --- | --- | --- |
+| PPR-1, PPR-2 | `relayPPP` step 8; `link6` in the pppoe frontend and the LNS | `TestDhcpv6InsideAPppoeSessionIsRelayedAndTheReplyBindsTheSession`, `TestDhcpv6InsideAnLnsSessionIsRelayedAndTheReplyBindsTheSession`; tests/14 "DHCPv6 Inside A PPPoE Session Is Relayed To Kea And Its Reply Binds The Session"; tests/46 "DHCPv6 Inside A Session Is Relayed To Kea And Its Reply Binds The Session" |
+| PPR-3 | `relayPPP` steps 1 and 3; `ServePPP`'s source check | `TestAPppoeRelayWithoutAGatewayOrFromAChainForwardsNothing` |
+| PPR-4 | `UpstreamPPP`, `upstreamPPP` steps 1 and 2; `TakeReply` in both frontends | the two relay tests; `TestARelayedReplyForASessionThatEndedIsDropped` |
+| PPR-5 | `upstreamPPP` step 4 | the two relay tests; the two lab cases |
+| PPR-6 | `relayPPP` step 9; `upstreamPPP`'s `retire` | the two relay tests |
+| PPR-7 | `relayPPP` step 5 | `TestDhcpv6InsideAPppoeSessionIsRelayedAndTheReplyBindsTheSession` |
+| PPR-8 | `relayPPP` steps 4 and 6; `proxy.go` | `TestDhcpv6InsideAPppoeSessionIsProxiedWithOurIdentifierAndACappedLease`; tests/14 "A Proxied PPPoE Session's Renewal Is Answered From The Record" |
+| PPR-9 | `FrameContext.OfferReply`; `upstream6`'s lookup | the two relay tests (a reply that is nobody's is not taken) |
+| PPR-10 | `netinst.relayingInstances` | `TestAPppProfileThatRelaysPuntsDhcpv6OnItsInstancesUplinks` |
+| PPR-11 | `dhcpv6.VerifyRelay` | `TestAPppoeProfilesRelayLeavesAreHeldToItsMode`, `TestAnL2tpProfilesRelayLeavesAreHeldToItsMode` |
+
 ## TCP MSS clamp (issue #221; ADR 0043)
 
 The one open row of work package 4, v0 suite 22's MSS half. The
