@@ -410,6 +410,10 @@ on an interface is not one of these: it stays.
    applied after SDF filters per R-116.
 7. **ARP/ND never cross the CPRi; the UP is the only responder (R-109,
    R-110, section 6.2.2; product rule fixed with Brandon 2026-08-08).**
+   Refined by ADR 0105 (Brandon, 2026-12-11): the UP is still the
+   only responder, and on a circuit that lists `ND_RS` a copy of a
+   Router Solicitation it has answered crosses the CPRi as what may
+   start a session. Nothing else of ARP or ND does.
    v0 punted all ARP/ND to the CP forever: a confirmed do-not-port
    shape. The osvbng rule is absolute: ARP and IPv6 ND are NEVER punted.
    Before a session is installed they are dropped at the UP; once a
