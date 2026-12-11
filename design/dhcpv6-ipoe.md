@@ -1549,6 +1549,17 @@ unicast Solicit is dropped; a PD-only and a v6-only subscriber;
 NoAddrsAvail inside the IA on exhaustion; a Renew for a key with no
 binding gets NoBinding.
 
+SLAAC for an IPoE subscriber (ADR 0104, research/ipoe-slaac.md) is
+four more cases on a fifth circuit, `ac-slaac` (104), whose subscriber
+profile has a `slaac-pool`: a subscriber DHCPv4 brought up solicits
+and is answered at its own MAC with its own /64, A set and L clear; a
+second subscriber has another prefix and over an interval each hears
+only its own; any address in the prefix is forwarded and counted on
+the session while the same address from the other MAC and a source in
+no prefix are dropped; the DHCPv4 RELEASE ends the session, the
+subscriber hears the prefix withdrawn with zero lifetimes and its
+next solicitation is answered by the circuit's RA with no prefix.
+
 ### tests/17-ipoe-families
 
 v0 suite 35 with the live toggles Brandon asked for (2026-10-24):

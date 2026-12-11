@@ -8,6 +8,9 @@
   for its SLAAC prefix. Point 2's answer to a Router Solicitation and
   its intake limit are amended by ADR 0089 (2026-12-06, vbng #599):
   every limit is one subscriber's, not the circuit's.
+  Point 3's "no Prefix Information option for an IPoE circuit" is
+  refined by ADR 0104 (2026-12-11): the circuit's RA still carries
+  none, and an IPoE subscriber's own RA carries its /64.
 - Date: 2026-10-24
 - Deciders: Brandon
 - Issue: vbng #199 (research); the UP half of step 6
