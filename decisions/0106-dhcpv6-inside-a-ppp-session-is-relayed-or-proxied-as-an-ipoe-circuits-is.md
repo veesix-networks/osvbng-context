@@ -70,8 +70,13 @@ its SLAAC prefix are untouched.**
    Identifier must equal. Two links may share a link-local, since an
    IPv6CP identifier is unique on its link only; they are then told
    apart by the transaction-id and the DUID, and a collision costs one
-   retransmission. The message leaves inside the session from our
-   link-local to the peer's, UDP 547 to 546, as the server's does.
+   retransmission. A reply is taken within `transaction-timeout` of
+   its forward. The record of a Renew or Rebind stays three timeouts:
+   the proxy learns that the upstream is silent from the unanswered
+   record the client's retransmission finds, and a record that ended
+   with its timeout was never found. The message leaves inside the
+   session from our link-local to the peer's, UDP 547 to 546, as the
+   server's does.
 
 5. **The session.** PPP admitted it and nothing here admits or ends
    it. A Reply that grants an IA binds it with the upstream's
@@ -87,14 +92,19 @@ its SLAAC prefix are untouched.**
    the provider named for IA_NA or IA_PD is not applied and not sent
    upstream as a hint, and is counted (ADR 0040 point 7). The link's
    SLAAC prefix keeps its sources, the provider's included: it is the
-   Router Advertisement's, not DHCPv6's.
+   Router Advertisement's, not DHCPv6's. The link's RA sets M under
+   RELAY and PROXY, since the upstream is an address source the
+   subscriber profile does not show.
 
 7. **The proxy.** ADR 0040 point 10 as written: our DUID toward the
    client, the upstream's on the forward, lifetimes capped at the
    upstream's remainder, a Renew before the upstream's T1 and an
    Information-request answered from the record, silence while the
    upstream is silent on a Solicit, shrinking lifetimes and then
-   lifetimes 0 when it stops answering renewals.
+   lifetimes 0 when it stops answering renewals. Two things beyond
+   it: a Request sent again after its Reply was lost is forwarded to
+   the upstream the bound arms name, and a local answer never draws
+   on the subscriber profile's own pools.
 
 8. **Where the code is.** The rules that are not one access type's
    (the reading of a grant, the proxy's lifetimes and rewrites, the

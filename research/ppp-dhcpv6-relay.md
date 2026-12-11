@@ -114,6 +114,9 @@ a link type (section 4.2's "link").
 | PPR-9 | A Relay-reply that is no IPoE transaction's is offered to the frontends that relay, and one that is nobody's is dropped and counted once | ADR 0106 point 3 | open | |
 | PPR-10 | The uplinks of an instance in which a circuit with a relaying PPP profile lives punt DHCPV6 | ADR 0040 point 11; ADR 0106 point 3 | open | |
 | PPR-11 | A profile under RELAY or PROXY without a server, a client-lease outside PROXY, or relay leaves under SERVER is refused at commit | ADR 0106 point 1 | open | |
+| PPR-12 | The RA of a link whose DHCPv6 is relayed or proxied sets M, whatever the subscriber profile's pools | rfc4861 6.2.3; ADR 0106 point 6 | open | |
+| PPR-13 | A reply is taken only within the transaction's timeout; a renewal's record outlives it, so that a Renew retransmitted to a silent upstream is answered from the record under PROXY | ADR 0040 point 10; ADR 0106 point 4 | open | |
+| PPR-14 | Under PROXY a Request sent again after its Reply is forwarded naming the bound arms' upstream, and a Rebind for an arm the key does not hold binds nothing from a local pool | rfc9915 18.2.2, 18.3.5; ADR 0106 point 7 | open | |
 
 ## Options the spec leaves open, and the choice
 
