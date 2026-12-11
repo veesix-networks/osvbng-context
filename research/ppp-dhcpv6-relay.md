@@ -161,3 +161,13 @@ the PPPoE cases are in tests/14-dhcp-relay-proxy, the suite that has
 Kea and a routed core, not in tests/07 or 06, which have neither.
 bngblaster's PPPoE client asks for a delegated prefix alone, so the
 IA_NA is proven relayed in tests/46, where dhcp6c asks for both.
+
+tests/14 40 of 40 with the two PPPoE cases, tests/46 28 of 28 with
+the LNS case, tests/16 15 of 15, tests/07 17 of 17, tests/06 20 of
+20, tests/10 35 of 35; tests/55-scale-mlx5 whole (`waves:50000
+rate:5000 outstanding:10000`), three consecutive runs, 12 of 12 each.
+A reviewer told only to find defects found five, each fixed with a
+test that fails without it: the RA's M flag on a relayed link (PPR-12),
+a renewal's record ending with its timeout (PPR-13), a session
+resurrected by a reply that waited behind its ending, and the two of
+PPR-14. Three of them were the IPoE relay's as well.
