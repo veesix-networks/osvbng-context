@@ -20,10 +20,10 @@ server, Kea, a CGNAT log collector and bngblaster as the
 subscribers. Each box's access and uplink ports are real NIC ports
 under DPDK, as production runs them (Brandon, 2026-12-12): a box on
 af_packet or virtio is not the production route and does not satisfy
-any row. Which of the lab's NICs carry which box (physical functions,
-SR-IOV virtual functions of the X520 or the ConnectX-5, one host or
-two) is the first thing ACC-1's session designs and writes here,
-against test-hosts.md and the qualified hardware list (ADR 0068).
+any row. The nodes, their cabling and which port carries what are
+ADR 0107's: each box is the release's qcow2 under KVM on its own
+node, access on the ConnectX-5 link, uplink on the X520 to X710 link,
+and the rig's machinery on node A so node B can be powered off whole.
 
 One configuration, committed once, carries every case: subscribers
 on QinQ, IPoE and PPPoE dual stack, RADIUS for both, QoS and CGNAT
