@@ -1,40 +1,90 @@
 # Test hosts
 
-The hosts the project's own runners use for what a pull request's
-hosted gate cannot do: every lab suite, real NICs (PF and VF
-passthrough, DPDK drivers), NUMA and line rate (ADR 0053, ADR 0063,
-ADR 0094). They are veesix ::networks' machines and not reachable by
-contributors; a contributor runs the same suites on any Linux host with
-Docker and containerlab (CONTRIBUTING.md in osvbng). Addresses,
-logins and the hosts' day-to-day state are kept privately by the
-maintainers.
+The machines the project's own runners use for what a contributor's
+laptop cannot do: every lab suite, real NICs (PF and VF passthrough,
+DPDK drivers), NUMA and line rate, and the PR gate of every repository
+(ADR 0053, ADR 0063, ADR 0094, ADR 0107). They are veesix ::networks'
+machines and not reachable by contributors; a contributor runs the same
+suites on any Linux host with Docker and containerlab (CONTRIBUTING.md
+in osvbng), and can deploy the same lab on their own hardware with
+osvbng-dut. Addresses and the nodes' day-to-day state are kept
+privately by the maintainers.
 
-## Hosts
+## Nodes
 
-| Role | Hardware | Test NICs | Runner labels |
+Every machine is a generic node: Debian 13 installed by hand, then
+everything else by Ansible from veesix-networks/osvbng-dut (ADR 0107).
+Its inventory (`inventory/lab/hosts.yml`) is the source of truth for
+what each node carries: NICs by PCI address, virtual functions per
+port, disks, the runners and their labels, and the cables. This table
+is a summary of it.
+
+| Node | ADR 0107 role | Hardware | Test NICs | Runners (repository: labels) |
+| --- | --- | --- | --- | --- |
+| osvbng-dut-2 | node A: one acceptance box and the rig's machinery | HPE DL360 Gen10, 2x Xeon Gold 5120, 188 GB | Intel X520 2x10G (82599, ixgbe), ConnectX-5 Ex 2x100G | osvbng: `vbng-lab`, `vbng-hw`, `numa2`, `nic-x520`, `nic-cx5`; osvbng: `vbng-ci`; osvbng-vpp and osvbng-context: `vbng-ci` |
+| osvbng-dut-1 | node B: the other acceptance box, powered off whole for a box failure | HPE, 2x Xeon Gold 5120, 188 GB | ConnectX-5 Ex 2x100G, Intel X710 2x10G (i40e) | osvbng: `vbng-hw`, `numa2`, `nic-cx5`, `nic-x710`; osvbng: `vbng-ci` |
+
+Both run Debian 13's kernel 6.12 with `intel_iommu=on iommu=pt`, 4096
+2 MiB pages, vfio-pci, mlx5_ib, ib_uverbs and mpls_router loaded,
+Docker, containerlab 0.73.0, helm 4.3.1 and libvirt with KVM. Every
+test port has 8 virtual functions at boot (osvbng-dut-vfs.service).
+The spare SSDs of each node are striped into `/srv`, which holds
+Docker, the libvirt images and the runners' work. The dev box runs no
+CI.
+
+The like cards sit in like slots, so a PCI address names a port on
+both nodes: the ConnectX-5's ports are 0000:12:00.0 and .1, the 10G
+card's 0000:37:00.0 and .1 (the X520's on osvbng-dut-2, the X710's on
+osvbng-dut-1).
+
+## Cabling
+
+Every cable crosses the two nodes; none loops a card to itself.
+
+| Link | Role | osvbng-dut-2 | osvbng-dut-1 |
 | --- | --- | --- | --- |
-| The dev box | bare-metal Ubuntu 24.04, kernel 6.8, 24 cores | none | `vbng-lab` |
-| The mlx5 host | a KVM guest, q35 with a virtual IOMMU, 2 sockets x 8 cores bound to the host's two NUMA nodes, 32 GB each; host 2x Xeon Gold 5120 | ConnectX-5 Ex 2x100G passed through, both ports cabled to each other (SR4 over one MPO trunk) | `vbng-hw`, `hw-mlx5`, `numa2` |
-| The X520 host | bare-metal Ubuntu 24.04, HPE DL360 Gen10, 2x Xeon Gold 5120 | Intel X520 2x10G (82599, ixgbe), SR-IOV with 63 VFs per port, the two ports looped by fibre | `vbng-hw`, `hw-x520`, `numa2` |
+| L1 | access | ConnectX-5 port 0 | ConnectX-5 port 0 |
+| L2 | spare, not cabled yet | ConnectX-5 port 1 | ConnectX-5 port 1 |
+| L3 | core | X520 port 0 | X710 port 0 |
+| L4 | spare, the hardware suites' return path | X520 port 1 | X710 port 1 |
 
-The dev box runs nightly.yml (every suite but tests/23, and the
-coverage ratchet) at 01:00 UTC on main, on a `v*` tag and by dispatch,
-and release.yml on a `v*` tag. The VPP build's `osvbng-vpp-work` and
-`osvbng-vpp-ccache` volumes are named, so a runner's build and a
-session's `make vpp-build` on one box share them and must not run at
-once.
+`make cabling` in osvbng-dut checks each cable by LLDP against the
+inventory.
 
-hw.yml runs on the hardware hosts: the X520 host runs tests/22-dpdk-vdev
-and tests/23-hw-x520 (the PF and its VFs, rebound and given back to
-ixgbe at the end, tests/lib/hw-x520.sh `reset`); the mlx5 host runs
-tests/22, tests/44-hw-mlx5 (a pod of the chart on the ConnectX-5 PF, an
-af_packet member beside it on the second port) and tests/49-box-compose
-(`deploy/box` under Docker Compose, the PF as access0 by PCI address).
-Each host is set up by tests/hw/host-setup.sh (docker 27.5.1,
-containerlab 0.73.0, helm 4.3.1, 4096 2 MiB pages across both nodes,
-vfio-pci, `intel_iommu=on iommu=pt`) and registered by
-tests/hw/runner-setup.sh. A pull request runs there only when a writer
-labels it `hw`, and never from a fork (ADR 0094 point 1).
+## What runs where
+
+- The PR gate (ci.yml) of each repository runs on any of its `vbng-ci`
+  runners and takes no host claim.
+- nightly.yml (every suite but the NICs' own, and the coverage
+  ratchet) and release.yml run on `vbng-lab`, by dispatch and on a
+  `v*` tag. The VPP build's `osvbng-vpp-work` and `osvbng-vpp-ccache`
+  volumes are named, so a runner's build and a session's `make
+  vpp-build` on one node share them and must not run at once.
+- hw.yml runs each NIC's suites on a node with that label, one leg at
+  a time: `nic-x520` runs tests/22-dpdk-vdev, tests/23-hw-x520 and
+  tests/57-host-packages-x520; `nic-cx5` runs tests/44-hw-mlx5 and
+  tests/49-box-compose. A pull request runs there only when a writer
+  labels it `hw`, and never from a fork (ADR 0094 point 1).
+
+## The far end of a hardware suite's port
+
+A suite's port is cabled to the other node, so the suite drives that
+node too (tests/lib/peer.sh, over osvbng-dut's `ssh peer`):
+
+- The peer joins the far end of the suite's port to its own 10G port
+  1 with tc (an ingress `matchall` redirect each way, a cable through
+  a box with no learning), so the frames come back over L4 to this
+  node's 10G port 1, where bngblaster or the access bridge has them.
+  Both peer ports are promiscuous, at their largest MTU, with VLAN
+  strip and filter off; untagged, 802.1Q, QinQ on 0x8100 and 0x88a8
+  and 1500 byte frames all pass (measured 2026-12-12 through the X710).
+- A carrier case moves the far end, not a local port: the X520's far
+  end is the peer's 10G port 0 set down (tests/23), the ConnectX-5's
+  is the peer's port 0 forced off 100G (tests/44).
+- The peer is held while it is patched, by a host claim of kind
+  `peer` naming this node, and given back by the suite's reset. A lab
+  on the peer is refused meanwhile; a hardware suite that finds the
+  peer held fails naming the holder.
 
 ## What the hardware does
 
@@ -48,51 +98,39 @@ each VF restarted (osvbng-vpp patch 0004), and the PF's one notice of it
 is lost to a VF busy on its mailbox, which then restarts at its next
 refused request (patch 0008, ADR 0052 amendment of 2026-11-30);
 `ip link set <pf> vf <n> state auto` makes the PF ask one VF alone to
-restart, with no reset and no link change. An admin down of one port
-holds the other's carrier down over the loop.
+restart, with no reset and no link change.
 
-- About one raise of the second X520 port in forty leaves the loop down
-  for good, both ends on the kernel's ixgbe (measured 2026-11-27: 40
-  raises, 38 up within 0.9 s, one in 3.2 s, one still down after 55 s);
-  a second down and up brings it back. tests/lib/hw-x520.sh `far-up`
-  raises again when the carrier does not hold. The unlike optics are
-  the likely cause, not proven.
 - The 82599's extended VLAN mode (CTRL_EXT 0x04000000) and its outer
   TPID survive the device going back to the kernel's ixgbe. A DPDK run
   that sets `vlan set extend on` must set it off before it ends: left
   on, a VF under that PF received no 0x8100, 0x8100 frame. `ethtool -d
   <pf> | grep CTRL_EXT` reads 0x10010000 when clean.
-- The mlx5 guest runs with its IOMMU driver off: its virtual IOMMU is
-  39 bits wide and, with the driver on, DPDK refuses VPP's memory with
-  any PCI port listed (research/mlx5-dataplane-port.md measurements 2
-  and 11). host-setup.sh reads the width and keeps it off. No vfio port
-  works in that guest while it is; none is needed without SR-IOV.
-- The ConnectX-5's carrier does not follow the far port's admin state
-  (the firmware has KEEP_ETH_LINK_UP): tests/lib/hw-mlx5.sh narrows both
-  ports to 100G and forces the far port to 40G to drop it. Its `reset`
-  gives the card back after a run.
-- A hypervisor does not expose PCI NUMA locality to the guest: both
-  ConnectX-5 ports read `numa_node` -1 there although they are on host
-  node 0, so worker placement pins the NIC's queues to guest node 0 by
-  hand.
-- DPDK's mlx5 driver needs the kernel's mlx5_ib and ib_uverbs, which
-  Ubuntu's cloud image leaves in `linux-modules-extra`; without them
-  testpmd and VPP say "Verbs device not found". host-setup.sh installs
-  `linux-image-generic` and loads both.
-- SR-IOV is not enabled in this ConnectX-5's firmware (no
-  `sriov_totalvfs`); VFs need `mlxconfig` SRIOV_EN and NUM_OF_VFS, a
-  cold boot, and `intel_iommu=on` in the guest for vfio over a virtual
-  IOMMU.
+- The X520 and X710 check the optic's coding. The X520 on osvbng-dut-2
+  takes its Cisco-coded LR optic through ixgbe's
+  `allow_unsupported_sfp` (osvbng-dut sets it); the X710 cannot be
+  relied on to and takes Intel-coded optics or DACs.
+- An X710 keeps its link up when it is set admin down while its
+  `link-down-on-close` private flag is off, which is its default:
+  tests/lib/peer.sh turns it on for the time a port is patched.
+  Its firmware also runs its own LLDP agent, which takes every LLDP
+  frame first; osvbng-dut sets `disable-fw-lldp`. A retail X710 in an
+  HPE server needs Virtualization Mode set to SR-IOV in the card's own
+  page of System Utilities before it offers virtual functions.
+- The ConnectX-5's carrier does not follow the far end's admin state
+  (the firmware has KEEP_ETH_LINK_UP): tests/lib/hw-mlx5.sh narrows
+  port 0 and its far end to 100G and forces the far end to 40G to drop
+  it. Its `reset` gives the card back after a run.
+- SR-IOV on a ConnectX-5 is a firmware setting (`mlxconfig` SRIOV_EN
+  and NUM_OF_VFS) that needs a reboot; osvbng-dut sets it.
 - A mlx5 PF drops frames that miss its steering table
   (`rx_steer_missed_packets`) unless promiscuous; a capture without
   promisc shows nothing even when `rx_packets_phy` counts.
 - A probe with the VPP build's own testpmd needs no image: the binary
-  is in the `osvbng-vpp-work` volume on every host that built VPP
+  is in the `osvbng-vpp-work` volume on every node that built VPP
   (`install-vpp-native/external/bin/dpdk-testpmd`, static).
 - tests/44-hw-mlx5 pulls the Multus, generic-device-plugin and SR-IOV
-  device plugin images into its k3s node at every run, so the host
+  device plugin images into its k3s node at every run, so the node
   needs registry access during it.
-- A host that boots with `default_hugepagesz=1G` counts
-  `vm.nr_hugepages` in 1 GiB pages; the 2 MiB pages VPP takes are set
-  by size (`/sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages`).
-  `mpls_router` must be loaded for the MPLS suites.
+- The lab's SSDs are consumer SATA without power-loss protection:
+  fsync on `/srv` p50 0.98 ms, p99 2.8 ms (osvbng-dut README). A
+  setup-rate figure from these nodes may be the disk's.
