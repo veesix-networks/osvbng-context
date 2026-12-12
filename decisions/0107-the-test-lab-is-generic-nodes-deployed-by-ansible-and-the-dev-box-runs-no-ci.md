@@ -154,3 +154,31 @@ repository holds no address and no login. Secrets (the runner
 registration token, deploy keys) are read from the operator's
 environment when a playbook runs and are never committed. osvbng-internal
 keeps only the management addresses, as test-hosts.md does now.
+
+## Amendment (2026-12-12): the acceptance boxes' management network is L4
+
+The Decision put management, the CP pair's traffic to its witness
+included, on each node's onboard port. That port is the lab's own
+LAN: a guest on it needs an address of the lab's, and a box on node B
+could reach the witness on node A only through routes and firewall
+rules changed on both nodes for every run (tests/60-acceptance's
+layout, osvbng #621).
+
+**While tests/60-acceptance stands, L4 is the boxes' management
+network** (Brandon, through the question tool): on each node the 10G
+port 1's physical function is in a bridge with the box's virtio
+management NIC, and on node A the witness and RADIUS join it. It
+carries the CPs' votes and journal shipping, each UP's SCi and CPRi to
+the other box's CP, and RADIUS: a network only the pair and its
+servers are on, which deploy/box asks of a pair. It is a real wire
+between the two machines, so node B powered off takes its box off it
+as a real failure would. The nodes' onboard ports stay the lab's
+management, and the suite's own SSH to each guest goes over the
+node's loopback.
+
+L4 stays the hardware suites' return path whenever the rig is down;
+the rig holds both nodes while it stands, so the two never meet.
+Measured 2026-12-12: a bridge on each node with its 10G port 1 passes
+ARP at once and IP once DOCKER-USER accepts the bridge's own traffic
+(Docker's FORWARD policy is drop and br_netfilter is on), 200 pings
+of 1400 bytes without loss.

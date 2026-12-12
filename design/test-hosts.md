@@ -46,7 +46,7 @@ Every cable crosses the two nodes; none loops a card to itself.
 | L1 | access | ConnectX-5 port 0 | ConnectX-5 port 0 |
 | L2 | spare, not cabled yet | ConnectX-5 port 1 | ConnectX-5 port 1 |
 | L3 | core | X520 port 0 | X710 port 0 |
-| L4 | spare, the hardware suites' return path | X520 port 1 | X710 port 1 |
+| L4 | the hardware suites' return path; tests/60-acceptance's management network while it stands | X520 port 1 | X710 port 1 |
 
 `make cabling` in osvbng-dut checks each cable by LLDP against the
 inventory.
@@ -65,6 +65,15 @@ inventory.
   tests/57-host-packages-x520; `nic-cx5` runs tests/44-hw-mlx5 and
   tests/49-box-compose. A pull request runs there only when a writer
   labels it `hw`, and never from a fork (ADR 0094 point 1).
+
+## tests/60-acceptance
+
+The M2 acceptance rig takes both nodes at once: box A and the rig's
+machinery on osvbng-dut-2, box B on osvbng-dut-1, held as the peer.
+Which function of which port each box, bngblaster and the core take,
+and L4 bridged as the boxes' management network, are
+design/m2-acceptance.md's "The rig". While it stands no hardware leg
+runs on either node: L4 is in a bridge, not patched by peer.sh.
 
 ## The far end of a hardware suite's port
 
