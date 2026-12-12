@@ -137,3 +137,20 @@ itself, so every link crosses the two machines:
 - **A switch shared by both boxes' access ports:** not needed; the
   HA is layer 3 and the access network is the traffic generator's
   node, as an OLT would be.
+
+## Amendment (2026-12-12): the lab's inventory is public
+
+The Decision kept our inventory private. Nothing in it needs to be:
+NIC models, PCI addresses, cabling and roles are facts about
+hardware, and a real lab's inventory is a better example for a
+contributor than a made-up one. What was private is the management
+addresses and logins (ADR 0095) and the secrets, and neither has to
+be in an inventory at all.
+
+**The lab's whole inventory is in osvbng-dut, and a node is named by
+an SSH alias** (`node-a`, `node-b`). The operator's own
+`~/.ssh/config` maps each alias to its address and user, so the
+repository holds no address and no login. Secrets (the runner
+registration token, deploy keys) are read from the operator's
+environment when a playbook runs and are never committed. osvbng-internal
+keeps only the management addresses, as test-hosts.md does now.
