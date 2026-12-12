@@ -144,3 +144,32 @@ its SLAAC prefix are untouched.**
 - **Releasing upstream on the client's behalf when the link ends:**
   makes the relay a client. The proxy could do it; ADR 0040 point 10
   does not for IPoE, and the two stay the same.
+
+## Amendment (2026-12-12): the reads measured at scale, the record store stays
+
+Consequences left the reads of Redis before a relayed PPP reply finds
+its session unmeasured. tests/55 has a wave of 50,000 PPPoE
+subscribers under RELAY and one under PROXY against Kea now (osvbng
+#609), and on the mlx5 host, offered 5,000 setups a second:
+
+- Held by the dataplane after 57 to 61 s relayed and 50 to 60 s
+  proxied, where plain PPPoE took 44 and 52 s in the same labs. Gone
+  11 s after the stop in all three.
+- A CPU profile of the control plane over 20 s of the relayed setup:
+  the IPoE frontend's miss is 1.0 percent of the samples and the LNS
+  frontend's 1.5 percent. The block profile is the pipeline lock, as
+  for plain PPPoE.
+- Redis served 3.31 million commands in the relayed wave against 2.63
+  million in the plain one, 7.4 s of its CPU against 6.4 s.
+- Each wave held 50,000 for four minutes. Under PROXY (client lease
+  300 s) every subscriber renewed at 150 s and was answered from the
+  record; no drop reason moved.
+
+The reads do not show, so the shared record store of the alternatives
+is not built. What the waves did show is the last consequence at
+scale: bngblaster's PPPoE client sends no Release when its link goes
+down, so 50,000 prefixes stayed leased at Kea and the next wave found
+a pool of 65,536 short. The suite's Kea delegates from a million
+prefixes; an operator's server needs pools sized for subscribers that
+reconnect before their old lease has run out, unless it gives a
+returning DUID its lease back.

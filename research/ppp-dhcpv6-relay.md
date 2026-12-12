@@ -147,7 +147,8 @@ a link type (section 4.2's "link").
 ## Not covered here
 
 - Reconfigure and Server Unicast on a relayed PPP link.
-- Scale: a wave of relayed PPP sessions in tests/55.
+- Scale: measured 2026-12-12, a wave under RELAY and one under PROXY
+  in tests/55 (ADR 0106's amendment of that date).
 - A switchover between the forward and the reply: the record is in
   Redis and the gateway is the group's, as for IPoE; no lab case.
 
