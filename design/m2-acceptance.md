@@ -25,6 +25,72 @@ ADR 0107's: each box is the release's qcow2 under KVM on its own
 node, access on the ConnectX-5 link, uplink on the X520 to X710 link,
 and the rig's machinery on node A so node B can be powered off whole.
 
+### The ports
+
+ADR 0107's cabling, with its amendment of 2026-12-12 for management.
+Node A is osvbng-dut-2, node B osvbng-dut-1. Like cards sit in like
+slots, so one PCI address names a port on both nodes; "VF n" is the
+port's `virtfn<n>`, one of the 8 osvbng-dut makes at boot. A box's
+functions are taken from the node's kernel and put on vfio-pci there,
+and QEMU gives them whole to the guest behind a virtual IOMMU
+(tests/lib/host-vm.sh), where the user plane's unit binds what needs
+binding (deploy/deb/bind-dpdk-ports.sh).
+
+| Link | Port (both nodes) | Node A | Node B |
+| --- | --- | --- | --- |
+| L1 access | ConnectX-5 port 0, 0000:12:00.0 | VF 0 bngblaster's access side (mlx5 netdev in its namespace); VF 1 box A's access0 | VF 0 box B's access0 |
+| L3 core | 10G port 0, 0000:37:00.0 | VF 0 the core router's (ixgbevf netdev in its namespace); VF 1 box A's core0 | VF 0 box B's core0 (X710, iavf) |
+| L4 management | 10G port 1, 0000:37:00.1 | the PF in bridge `osvbng-acc-mgmt`, with box A's management NIC, the witness and RADIUS | the PF in bridge `osvbng-acc-mgmt`, with box B's management NIC |
+| L2 | ConnectX-5 port 1 | spare | spare |
+
+- The access functions and bngblaster's are trusted with spoof
+  checking off: bngblaster sends from every subscriber's MAC, and a
+  box answers from its group's virtual MAC. L1's wire takes node A's
+  access segment to node B, so one subscriber line reaches both boxes,
+  the OLT dual-homed to two BNGs.
+- In the guest, box A's access0 is 0000:00:03.0 and its core0
+  0000:00:04.0, as box B's; the management NIC is virtio, and the
+  first NIC is QEMU's user network, which carries nothing of the rig
+  but the suite's SSH from the node's loopback.
+- L4 is the boxes' management network (ADR 0107's amendment): the
+  CPs' votes and journal shipping, each UP's SCi and CPRi to the other
+  box's CP, the witness and RADIUS, on 172.30.60.0/24 (witness .2,
+  RADIUS .3, box A .11, box B .12), a network only the pair and its
+  servers are on, as deploy/box asks. Docker's FORWARD policy drops
+  what is bridged unless allowed, so the rig accepts the bridge's own
+  traffic in DOCKER-USER on both nodes while it stands.
+- The core segment is one subnet on L3, 10.100.0.0/24 and
+  2001:db8:ffff::/64: the core .1 and ::1, box A .11, box B .12. The
+  core router's other side is bngblaster's network interface, a veth
+  on node A.
+
+### The two nodes held
+
+The suite runs on node A, which `tests/rf-run.sh` claims as for any
+suite (standing under `make lab-up`). Node B is held by a claim of
+kind `peer` naming node A (tests/lib/peer.sh `take`), so a lab or a
+hardware leg there is refused while box B runs; the suite's teardown,
+or `make lab-down` for a standing rig, gives it back after box B's
+guest, its bridge and its functions are returned. Box B is driven
+over osvbng-dut's `ssh peer`: QEMU, the guest's SSH and its files.
+
+### The boxes
+
+The release's qcow2 built from this checkout as release.yml builds it
+(tests/lib/host-bundles.sh, deploy/image/build.sh), copied to node B,
+each guest then given its node settings by `osvbng install --answers`
+and the reboot it asks for. The pair is the packages' own settings
+files, as an operator edits them: each box's `/etc/osvbng/cp.env` with
+ADR 0090's flags (`-lease pair`, the other CP and the witness as
+voters, `-config-store journal`, the listeners on the management
+address) and `up.env` naming both CPs, its own first. The witness is
+`osvbng-cp -lease-witness` in a container on node A, so it fails with
+node A and survives node B.
+
+Kea and the CGNAT log collector are containers on node A on the core
+router's far side, beside bngblaster's network interface; each joins
+the topology with the first row that reads it (ACC-8 the collector).
+
 One configuration, committed once, carries every case: subscribers
 on QinQ, IPoE and PPPoE dual stack, RADIUS for both, QoS and CGNAT
 from RADIUS, routes to the core over BGP. A case adds nothing to the
@@ -42,7 +108,7 @@ session's issue.
 | --- | --- | --- | --- |
 | ACC-1 | install both boxes from the release's packages and see both healthy | 56, 57, 58 | red |
 | ACC-2 | run them as a pair: one CP leads, both UPs in one group, the witness voting | 50, 03 | red |
-| ACC-3 | peer with the core over BGP and see the pool and subscriber routes there | 12, 13-routing-policy | red |
+| ACC-3 | peer with the core over BGP and see there the pools that carry every subscriber's address and prefix, from the box that leads the group only (a subscriber's own routes reach the core under its pool, research/framed-route.md) | 12, 13-routing-policy | red |
 | ACC-4 | bring an IPoE subscriber online on QinQ, dual stack (DHCPv4, DHCPv6 IA_NA and IA_PD), authorised by RADIUS | 04, 11, 15, 17 | red |
 | ACC-5 | bring a PPPoE subscriber online on QinQ, dual stack (IPCP, IPv6CP, DHCPv6 IA_PD), CHAP against RADIUS | 06-pppoe-radius, 07 | red |
 | ACC-6 | see accounting Start, Interim and Stop for both at RADIUS | 06-pppoe-radius, 11 | red |
