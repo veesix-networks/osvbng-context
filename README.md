@@ -148,6 +148,7 @@ row here in the same change.
 | Doc | Topic |
 | --- | --- |
 | [initial-plan-and-endgoal](design/initial-plan-and-endgoal.md) | Endgoal matrix (access tech x transport, service scope) and the phased plan M0-M4 |
+| [m2-acceptance](design/m2-acceptance.md) | M2's definition of done as one list of cases run together on an installed pair (tests/60-acceptance); its red rows are the work queue until it is green |
 | [up-node-lifecycle](design/up-node-lifecycle.md) | Cattle nodes vs logical UPs, ZTP enrollment, NIC role policy (management never in VPP), spares, GitOps layering |
 | [up-contract](design/up-contract.md) | The SCi/CPRi contract v0: modeling rules, reconciliation flows, entity inventory with v0 lineage, open items (protos in api/proto/) |
 | [cp-admission-pipeline](design/cp-admission-pipeline.md) | Protocol-generic session admission: eight stages, frontends at the edges, install-timing knob, hooks, failure semantics |
