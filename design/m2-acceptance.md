@@ -55,7 +55,8 @@ binding (deploy/deb/bind-dpdk-ports.sh).
 - L4 is the boxes' management network (ADR 0107's amendment): the
   CPs' votes and journal shipping, each UP's SCi and CPRi to the other
   box's CP, the witness, RADIUS and the CGNAT log, on 172.30.60.0/24
-  (witness .2, RADIUS .3, the collector .4, box A .11, box B .12), a
+  (node A itself .1, the management station of ACC-10, witness .2,
+  RADIUS .3, the collector .4, box A .11, box B .12), a
   network only the pair and its
   servers are on, as deploy/box asks. Docker's FORWARD policy drops
   what is bridged unless allowed, so the rig accepts the bridge's own
@@ -108,6 +109,18 @@ from the one a request was sent to. The RADIUS server is its one
 client and sends to the leading box's management address, the source
 of the session's accounting.
 
+The northbound (ACC-10) is what a management station needs, set in
+each box's `cp.env` as docs/manage/gnmi.md and netconf.md tell an
+operator (Brandon, 2026-12-13): gNMI on every address with TLS and a
+credentials file in place of the packages' plaintext loopback
+listener, NETCONF on the management address with a host key made on
+the box once and the EMS's authorized key, the metrics on the
+management address. Node A is the station, with an address on L4:
+gnmic with a password user, ncclient as the EMS, and the scrape. The
+CP has one gNMI listener, so the box's own CLI goes through TLS too,
+with the CA and a token; every case runs it that way. A station finds
+the CP that leads from the scrape and commits there.
+
 ## The acceptance list
 
 "Alone" names the suites that prove the item in isolation today.
@@ -126,7 +139,7 @@ session's issue.
 | ACC-7 | shape both subscribers from RADIUS and see the rate enforced | 32, 33 | green (osvbng #631) |
 | ACC-8 | NAT both subscribers' IPv4 and receive the CGNAT log | 36, 37, 41 | green (osvbng #633) |
 | ACC-9 | change a live subscriber's rate by CoA and end one by Disconnect | 18 | green (osvbng #635) |
-| ACC-10 | operate it: show the subscribers, read the metrics, commit configuration by gNMI, NETCONF and the CLI | 26, 27, 28, 34 | red |
+| ACC-10 | operate it: show the subscribers, read the metrics, commit configuration by gNMI, NETCONF and the CLI | 26, 27, 28, 34 | green (osvbng #637) |
 | ACC-11 | lose the box that leads, by power off: every subscriber stays online and forwarding, the other CP leads, accounting continues | 50, 03, 10, 13-radius-switchover | red |
 | ACC-12 | bring the lost box back: it rejoins as backup, and a switchover back keeps every subscriber | 03, 10, 50 | red |
 | ACC-13 | update one box with `osvbng update` while subscribers are online, and roll it back | 56 | red |
@@ -172,3 +185,9 @@ session's issue.
   filter (osvbng #627), as a box holds its group's virtual MAC in its
   own. A row that raises bngblaster's session count gets the MACs from
   the same setting.
+- The CP serves gNMI on one listener. A box whose gNMI a station
+  reaches over TLS has no plaintext loopback listener left, so its
+  own CLI needs the CA and a credential on every command (ACC-10 runs
+  it with `-ca`, `-server-name` and `-token-file`). `osvbng install`
+  writes the loopback listener and knows nothing of the other; an
+  operator edits `cp.env` by hand.
