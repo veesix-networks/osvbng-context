@@ -153,6 +153,18 @@ the lead handed to the other box first where the update left it on
 this one, so the box is updated in both roles. The case leaves both
 boxes on 0.0.1 and the group on up-a.
 
+The whole site goes dark (ACC-14) with everyone online: both boxes
+lose power in the same moment and the access network with them, so
+bngblaster is killed with no release sent, and when the power returns
+every subscriber dials at once, bngblaster started as the boxes are
+powered on (Brandon, 2026-12-13). The storm is 120 subscribers of the
+case's own bngblaster configuration, 60 IPoE and 60 PPPoE, dual stack,
+all started in the same second; the two subscribers of the other rows
+are left as they are. The count is the rig's: bngblaster's function
+holds 128 unicast MACs in its filter and the pool homes 241
+addresses. The wave at scale is tests/19's. The case ends its
+subscribers and leaves both boxes on and the group on up-a.
+
 Both boxes' BGP sessions to the core run BFD, set by the neighbor's
 `bfd` leaf in the one configuration and on the core's peer group (ADR
 0038 point 11): a box that loses power says nothing, and without it
@@ -181,7 +193,7 @@ session's issue.
 | ACC-11 | lose the box that leads, by power off: every subscriber stays online and forwarding, the other CP leads, accounting continues | 50, 03, 10, 13-radius-switchover | green (osvbng #641) |
 | ACC-12 | bring the lost box back: it rejoins as backup, and a switchover back keeps every subscriber | 03, 10, 20, 50 | green (osvbng #643) |
 | ACC-13 | update one box with `osvbng update` while subscribers are online, and roll it back | 56 | green (osvbng #646) |
-| ACC-14 | take the reconnect storm after a whole-site outage: every subscriber back online | 19 | red |
+| ACC-14 | take the reconnect storm after a whole-site outage: every subscriber back online | 19 | green (osvbng #648) |
 
 ## Rules for the queue
 
@@ -278,3 +290,29 @@ session's issue.
 - ACC-13 updates one box and rolls it back. The second box's update,
   which finishes a pair, an update with the member active, and one
   that changes the dataplane packages have not run on the rig.
+- A ConnectX-5 VF's filter holds 128 unicast addresses. The kernel
+  takes any number of them (`bridge fdb add` succeeds) and drops what
+  does not fit, saying so only in its log: "mdev UC list size (N) >
+  (128) max vport list size, some addresses will be dropped". So
+  bngblaster behind one function of the port is at most 127
+  subscribers, which set ACC-14's 120, and the rig refuses more. A
+  storm of thousands on real ports needs bngblaster off a VF's filter:
+  the PF, more functions, or the e-switch in switchdev mode.
+- ACC-14 found no defect. It is the first cold start of a pair: no CP
+  leading anywhere, both journals holding all 120 sessions, both user
+  planes booting from their mirrors with no CP to ask. Both re-applied
+  their mirrors and the group came back active on up-a alone, the
+  mirrors agreeing (ADR 0046 point 10's edge, with the group where the
+  CP last put it; a start whose mirrors disagree has not run). Box A's
+  CP held the lease 29.6 s after the power returned, the boot and then
+  a voter's silence of one lease (ADR 0090), and restored 120
+  sessions, leases and NAT mappings from its journal a second later.
+  All 120 subscribers were online 33.0 s after the power returned.
+- What the pair did with the sessions of before the outage: an IPoE
+  subscriber that dialled again kept its session, its address and its
+  accounting session, with no Stop and no second Start; a PPPoE
+  subscriber's old session was closed with a Stop of Lost-Carrier as
+  its new one started.
+- Not run on the rig: an outage the subscribers outlive (the boxes
+  dark, the CPEs up), one box returning long before the other, and a
+  return with RADIUS unreachable.
