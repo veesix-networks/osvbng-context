@@ -231,12 +231,25 @@ protocol path).
   when the old member returns. Reason `association` acts only with
   `promote-on-member-loss` set (default true); `state` and `fault` act
   regardless of the leaf, because R-174 makes that switchover a MUST.
-  With no eligible member the Promoter logs and does nothing. Nothing
-  is promoted while members re-associate after a CP start: an
-  association that never existed in this process never ends, and a
-  member not yet associated is not a target. A CP shutting down ends
+  With no eligible member the Promoter logs and does nothing. A
+  member not yet associated is never a target. A CP shutting down ends
   every stream at once, so no member is associated when the holds
   expire and nothing is committed.
+- **Absent after the CP's start (ADR 0046 point 11, osvbng #638).** An
+  association that never existed in this process never ends, so a CP
+  that starts on a journal, a restart or a takeover, declares for
+  itself the UPs that do not come back: `holdAtStart`, called by
+  `WatchFaults`, takes every UP of the journal's last-seen metadata
+  that is not associated and, after `StartReconnect`
+  (`contract.ReconnectCap`, the agent's redial cap, 4 s) plus the
+  declaration time, publishes UpLost with reason `association` for
+  each that is still absent with the same last-seen instant. The
+  Promoter treats it as any lost association. This is the pair's
+  whole-box loss: the active member dead with the CP that led
+  (tests/60-acceptance ACC-11). The agent's half is its transport
+  keepalive (`contract.Keepalive`, ADR 0010): without it the
+  surviving UP stayed on the dead CP's connection and was not there
+  to be promoted.
 
 Ledger mapping (research/restart-survival.md,
 research/transport-composition-and-srg.md):
@@ -246,7 +259,7 @@ research/transport-composition-and-srg.md):
 | RSV-3 | `dropUpSessions`, `nonResilientLocked` (server.go); `OnSessionsDropped` (pipeline) | internal/cp TestUpStateLossDropsOnlyNonResilientSessions, TestFaultWindowDropsOnlyNonResilientSessions |
 | RSV-4 | as RSV-3, the resilient half retained | internal/cp TestUpStateLossDropsOnlyNonResilientSessions (the group of two keeps its sessions on both members) |
 | RSV-5 | `upLost` on a new state epoch and the fault window; `Promoter.OnUpLost` regardless of the leaf | internal/cp TestUpLostOnStateLossAndFault; internal/cp/access TestPromoteOnStateLossRegardlessOfLeaf |
-| RSV-6 | the heartbeat and the stream-end hold (server.go `noteAssociationEnd`); the UP's heartbeat (internal/agent `heartbeat`); `Promoter.OnUpLost` with `promote-on-member-loss` | internal/cp TestMissedHeartbeatsEndTheAssociation, TestStreamEndIsLossOnlyWhenNotBack, TestCpStallIsNotUpSilence; internal/agent TestHeartbeatRunsBesideAStuckApply, TestHeartbeatStopsOnAFailedSend; internal/cp/access TestPromoteOnMemberLoss |
+| RSV-6 | the heartbeat and the stream-end hold (server.go `noteAssociationEnd`); the hold after a start (`holdAtStart`); the UP's heartbeat (internal/agent `heartbeat`) and its keepalive (`agent.Dial`); `Promoter.OnUpLost` with `promote-on-member-loss` | internal/cp TestMissedHeartbeatsEndTheAssociation, TestStreamEndIsLossOnlyWhenNotBack, TestUpAbsentAfterAStartIsLost, TestCpStallIsNotUpSilence; internal/agent TestAgentLeavesASilentCPForTheNextAddress; internal/agent TestHeartbeatRunsBesideAStuckApply, TestHeartbeatStopsOnAFailedSend; internal/cp/access TestPromoteOnMemberLoss |
 | SRG-18 | as RSV-5 for the fault window | internal/cp TestUpLostOnStateLossAndFault; internal/cp/access TestPromoteOnStateLossRegardlessOfLeaf |
 
 Not proven here: the lab cases (mirror wiped on either member, the

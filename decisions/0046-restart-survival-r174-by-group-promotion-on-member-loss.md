@@ -278,3 +278,52 @@ The lab's FRR core gained 3/9 s BGP timers to the members, the lab's
 stand-in for BFD: a stopped member's next hop resolved through the
 container's management default route, so its last path stayed best
 until the 180 s hold timer.
+
+## Amendment (2026-12-13, osvbng #638): a member absent after the CP's start
+
+Point 2 and the amendment of 2026-10-27 declare a member lost when
+its association ends. A CP that has just started holds no
+association, so a member that never comes back to it has nothing to
+end, and "nothing is promoted while members re-associate after a CP
+start" left one case with no answer short of the fault window: the
+member that died together with the CP that led. A compact pair that
+loses the box holding both the leading CP and a group's active member
+is exactly that. tests/60-acceptance ACC-11 powered that box off: the
+other CP led 19 s later, its own UP was associated and ready, and the
+group stayed on the dead member until the
+fifteen minutes of `-up-fault-window`. Brandon decided, the
+recommendation taken:
+
+11. **A UP the journal last saw that has not associated within a hold
+    of the CP's start is a lost member, by reason association.** The
+    hold is the agent's reconnect cap (4 s: how late a live agent's
+    dial may find a CP that is listening again) plus the declaration
+    time (heartbeat interval times misses, 3 s by default), counted
+    from the start of the CP's watch of its UPs, and has no setting of
+    its own. It applies to every start on a journal, a restart and a
+    takeover alike, and to every UP in the journal's last-seen
+    metadata, which the leader ships. The loss is point 2's:
+    `promote-on-member-loss` governs it, the promotion needs a member
+    that is ready (ADR 0066) and is owed until one is, and nothing
+    reverts. A UP that associated and ended inside the hold is judged
+    by that ending. The fault window and R-174 are unchanged.
+
+Considered and not taken: the hold as a flag of its own (one more
+timing for an operator to keep consistent with two that already
+define it); leaving it to the fault window (fifteen minutes of
+outage for a failure the pair exists to survive); the backup member
+taking the group by itself when it loses the CP and hears nothing of
+the active member (two active members on a partition, point 10's
+edge made the rule).
+
+Cost: a live member slower than the hold to find the new CP, with
+another member already ready, loses its groups to that member, one
+switchover that the old rule would not have made. Both members slow
+is no change: nobody is ready, the promotion is owed, and the first
+member to report ready takes the group while the other is still
+absent.
+
+Found on the same run and fixed first (osvbng #639): the agent never
+left a CP whose host had lost power, because its connections carried
+no transport keepalive (ADR 0010, Heartbeats), so the surviving UP
+did not associate with the CP on its own box at all.
