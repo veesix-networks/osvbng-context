@@ -132,8 +132,12 @@ nor `rolled-back` is refused.
 
 Health, each bounded at 60 s and polled each second:
 
-- The control plane: `systemctl is-active osvbng-cp.service`, then
-  `osvbng show /system/state/converged` answering true.
+- The control plane: the unit stopped, started with `--no-block`,
+  then `systemctl is-active osvbng-cp.service`. The unit is
+  `Type=notify` and the control plane says it is ready when it
+  follows, or when it leads with its configuration converged (ADR
+  0108), so the check holds on a pair's follower and on a box whose
+  gNMI asks for a credential.
 - An agent update: SIGTERM to `osvbng-up` (`pkill -x`), then a new
   agent process, the line "dataplane epoch started" in the unit's
   journal since the signal, and VPP's process (`pgrep -x vpp_main`)
