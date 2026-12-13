@@ -191,3 +191,70 @@ only when the profile says so.**
 - **A cause on the delete, so only clears and Disconnects send
   AdminDown:** a field on the contract to spare a gateway a notice it
   can ignore.
+
+## Amendment (2026-12-13, osvbng #649): what the build and the lab settled
+
+Decided by Brandon on 2026-12-13 (the question tool) after
+tests/59-ipoe-bfd first ran against FRR's bfdd, and what the
+implementation fixed inside the points above.
+
+10. **A subscriber's discriminator is a keyed draw, not a fresh random
+    one** (amends point 4). After the AdminDown of point 6 FRR's bfdd
+    keeps the discriminator it had learned and names it in Your
+    Discriminator in every packet after its renew: rfc5880 6.8.1 has a
+    system forget the value when a Detection Time passes, and a session
+    that is Down runs none. A re-admitted session with a newly drawn
+    value discarded every one of those packets (6.8.6) and never came
+    Up. The control plane now draws a subscriber's discriminator as 32
+    bits of HMAC-SHA256 over the subscriber's key under a secret it
+    reads from the kernel when it starts, a collision or a zero drawing
+    the next attempt. The same subscriber is given the same value for
+    as long as that control plane runs; without the secret it is as
+    hard to guess as a random one. A control plane that restarts or
+    takes over reads the values of the sessions on record from the
+    journal, as before, and gives a subscriber admitted afterwards a
+    value under its own secret.
+
+11. **No limit per circuit** (amends the issue's contract). Nothing is
+    punted: a worker absorbs the steady state and hands the main thread
+    at most one packet of a session at a time, and only a session's own
+    subscriber can hand one over. A circuit is bounded by its sessions.
+
+12. **Every IPoE session with an IPv4 lease has a discriminator on its
+    record**, drawn at its first acknowledgement whether or not BFD is
+    enabled for it then, so a CoA or a profile change that turns BFD on
+    finds it there.
+
+13. **A change of the service profile reaches an installed session
+    when the session is next asserted**: at its next renewal, or at
+    once by a CoA, as a rate change does (ADR 0045 point 8; ADR 0060
+    point 7). A CoA sets Veesix-BFD to 0 or 1 and cannot hand the
+    choice back to the profile.
+
+14. **The driver reports an install and reads the session at each
+    change.** A BFD session that an add made is reported Down at once,
+    with no call, so the operator sees a session waiting for its
+    gateway. At each state change the driver reads the one session from
+    the plugin and the event carries the whole status, so the control
+    plane's view does not depend on the profile having a statistics
+    interval.
+
+15. **The resume is lazy.** A group becoming active is one gate call
+    and no walk of its sessions: each session catches up at its next
+    packet or timer, and the resume of point 4 is on offer for the
+    detect multiplier times the required receive interval after the
+    activation. A walk left a gap in which the gateway's Up was
+    answered Down. The wheel ticks at 25 ms, which the jitter of
+    rfc5880 6.8.7 needs at a one second interval.
+
+Measured (osvbng-vpp #54, bng_ipoe docs/PERF.md): `bng-ipoe-input` at
+33.9 to 34.3 Clocks/Packet against 34.6 to 34.9 before; the main
+thread at 0.16 percent of its core for 10,000 sessions Up at one
+second and 3.6 percent for 100,000. tests/59: 14 of 14 on two members
+with bfdd as the gateway, a switchover in both directions with no Down
+at the gateway.
+
+Not proven: the session running through a control plane outage in the
+lab, a dataplane restart's Diag 4 (the plugin starts a session with
+Diag 0), a real gateway's firmware, and the ledger rows left open in
+research/ipoe-subscriber-bfd.md.
