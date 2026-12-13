@@ -65,6 +65,10 @@ inventory.
   tests/57-host-packages-x520; `nic-cx5` runs tests/44-hw-mlx5 and
   tests/49-box-compose. A pull request runs there only when a writer
   labels it `hw`, and never from a fork (ADR 0094 point 1).
+- hw.yml's `acceptance` job runs tests/60-acceptance whole on the
+  `nic-x520` node with the other node as box B, after the NIC legs,
+  by dispatch and in the release cycle
+  (design/m2-acceptance.md, "The release's leg").
 
 ## tests/60-acceptance
 
