@@ -111,7 +111,7 @@ session's issue.
 | ACC-3 | peer with the core over BGP and see there the pools that carry every subscriber's address and prefix, from the box that leads the group only (a subscriber's own routes reach the core under its pool, research/framed-route.md) | 12, 13-routing-policy | green (osvbng #624) |
 | ACC-4 | bring an IPoE subscriber online on QinQ, dual stack (DHCPv4, DHCPv6 IA_NA and IA_PD), authorised by RADIUS | 04, 11, 15, 17 | green (osvbng #627) |
 | ACC-5 | bring a PPPoE subscriber online on QinQ, dual stack (IPCP, IPv6CP, DHCPv6 IA_PD), CHAP against RADIUS | 06-pppoe-radius, 07 | green (osvbng #627) |
-| ACC-6 | see accounting Start, Interim and Stop for both at RADIUS | 06-pppoe-radius, 11 | red |
+| ACC-6 | see accounting Start, Interim and Stop for both at RADIUS | 06-pppoe-radius, 11 | green (osvbng #629) |
 | ACC-7 | shape both subscribers from RADIUS and see the rate enforced | 32, 33 | red |
 | ACC-8 | NAT both subscribers' IPv4 and receive the CGNAT log | 36, 37, 41 | red |
 | ACC-9 | change a live subscriber's rate by CoA and end one by Disconnect | 18 | red |
