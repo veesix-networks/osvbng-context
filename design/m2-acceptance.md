@@ -106,9 +106,9 @@ session's issue.
 
 | Id | The ISP can | Alone | Together |
 | --- | --- | --- | --- |
-| ACC-1 | install both boxes from the release's packages and see both healthy | 56, 57, 58 | red |
-| ACC-2 | run them as a pair: one CP leads, both UPs in one group, the witness voting | 50, 03 | red |
-| ACC-3 | peer with the core over BGP and see there the pools that carry every subscriber's address and prefix, from the box that leads the group only (a subscriber's own routes reach the core under its pool, research/framed-route.md) | 12, 13-routing-policy | red |
+| ACC-1 | install both boxes from the release's packages and see both healthy | 56, 57, 58 | green (osvbng #624) |
+| ACC-2 | run them as a pair: one CP leads, both UPs in one group, the witness voting | 50, 03 | green (osvbng #624) |
+| ACC-3 | peer with the core over BGP and see there the pools that carry every subscriber's address and prefix, from the box that leads the group only (a subscriber's own routes reach the core under its pool, research/framed-route.md) | 12, 13-routing-policy | green (osvbng #624) |
 | ACC-4 | bring an IPoE subscriber online on QinQ, dual stack (DHCPv4, DHCPv6 IA_NA and IA_PD), authorised by RADIUS | 04, 11, 15, 17 | red |
 | ACC-5 | bring a PPPoE subscriber online on QinQ, dual stack (IPCP, IPv6CP, DHCPv6 IA_PD), CHAP against RADIUS | 06-pppoe-radius, 07 | red |
 | ACC-6 | see accounting Start, Interim and Stop for both at RADIUS | 06-pppoe-radius, 11 | red |
@@ -136,4 +136,15 @@ session's issue.
 
 ## Found on the way
 
-Nothing yet.
+- The release's qcow2 booted Debian's cloud kernel, which has no i40e,
+  iavf or ice, so an X710 VF had no driver and the installer refused
+  it: fixed by osvbng #622 (the generic kernel).
+- An Intel VF passed to a guest needs its PF at its largest MTU on the
+  host, or the 82599 turns the VF's receive off ("VF max_frame 1522
+  out of range"); the rig sets it, and docs/deploy/packages.md says
+  so for an operator's hypervisor.
+- FRR applies rfc8212 to eBGP: a session without an import and an
+  export policy exchanges nothing. The configuration carries both.
+- At VPP's start the X520's PF logs "VF attempted to set invalid mac"
+  a few times for box A's uplink while the VF resets; the port works.
+  Not looked into further.
