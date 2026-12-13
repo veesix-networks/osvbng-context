@@ -1,0 +1,193 @@
+# ADR 0109 - An IPoE subscriber holds a passive BFD session, offloaded to the user plane
+
+- Status: Accepted
+- Date: 2026-12-13
+- Deciders: Brandon
+
+## Context
+
+An IPoE session has no liveness signal (osvbng #649). A PPPoE session
+has its LCP echoes, offloaded to the user plane (ADR 0032), and a
+session a Router Solicitation started has its neighbour probe (ADR
+0105). A session DHCP started is as alive as its lease: a gateway
+behind a dead path keeps its address until T1, and the BNG keeps a
+session for a gateway that left until the lease runs out. A gateway can
+probe its own address through the BNG
+(draft-patterson-intarea-ipoe-health section 3.4; rfc9747), reflected
+by ordinary forwarding, which tells the gateway alone.
+
+The ask is a single-hop BFD session (rfc5880, rfc5881) per IPoE
+subscriber, the gateway speaking first, so liveness is part of the
+session: visible per session, optionally acted on, and a gateway whose
+session the BNG ends on purpose is told at once.
+
+research/ipoe-subscriber-bfd.md is the note: the requirement ledger
+(BFD-1 to BFD-77), what VPP's own BFD can and cannot do, the LCP echo
+offload as the shape to follow, the cost of the punt path, the
+arithmetic of a switchover. Its decisions were put to Brandon on
+2026-12-13 (the question tool) and each was taken as recommended.
+
+## Decision
+
+**BFD is off unless a service profile or RADIUS turns it on for a
+subscriber. An IPoE session admitted with it carries a BFD entity to
+the user plane, which runs the whole session as the Passive end:
+reception, the state machine, the timers and the transmit. The control
+plane assigns the discriminator, shows the state, and acts on a Down
+only when the profile says so.**
+
+1. **osvbng is Passive, a recorded deviation.** rfc5881 section 3 says
+   both sides of a single-hop session MUST take the Active role.
+   osvbng takes the Passive role of rfc5880 6.1: it sends nothing for
+   a session until a valid packet has given it the gateway's
+   discriminator. The reason is the star: a BNG that is Active sends
+   a packet a second to every enabled subscriber whether its gateway
+   speaks BFD or not, and one that is Passive costs nothing toward a
+   gateway that does not, and interoperates with any Active peer. A
+   gateway that is itself Passive never comes up. This is the one
+   place the feature contradicts a MUST, and it is this ADR that
+   allows it (BFD-2).
+
+2. **The session runs in the user plane, in osvbng's own plugins.**
+   VPP's own BFD has no Passive role, creates sessions only by API
+   for a named peer with an adjacency, sources from the port's MAC
+   and takes UDP 3784 for the whole instance, routed BFD's included
+   (the note, finding 1). The punt path would carry every packet of
+   every session through the control plane and take every session
+   Down when the control plane is away for a detection time (finding
+   3). So: `bng-ipoe-input` hands a packet to the BFD node when its
+   session has BFD, its destination is the session's gateway address
+   and its UDP destination port is 3784, and no other packet is
+   touched; a worker absorbs the steady state; a process node on the
+   main thread owns the state machine, the timers and the transmit,
+   built from the session's rewrite, so a backup member's frames are
+   held by the gate that holds every other (ADR 0083). Nothing
+   registers UDP 3784 or 3785 at the host stack: a probe a subscriber
+   sends to its own address is forwarded back as before (BFD-77).
+
+3. **A packet creates no state.** The BFD state is part of the
+   installed IPoE session. A packet from an address with no session,
+   or with a session whose profile has no BFD, is not BFD's: it takes
+   the path it took before this ADR.
+
+4. **The discriminator is the control plane's, and the session
+   belongs to the group.** The control plane draws the local
+   discriminator when it admits the session, random and nonzero and
+   unique in the shard, keeps it in the session's journal record and
+   projects it to every member, as it does the echo's magic numbers.
+   The UDP source port is 49152 plus the discriminator modulo 16384,
+   so every member sends the same one. A member whose group is backup
+   holds the session and runs nothing: no transmit, no detection time,
+   no event. A member whose group becomes active resumes: the first
+   valid packet carrying the session's discriminator in Your
+   Discriminator with the state Up is taken as the session being Up,
+   the gateway's discriminator and intervals learned from it and the
+   answer sent at once; any other first packet runs the state machine
+   from Down. No runtime BFD state crosses the contract. To the
+   gateway the group is one system (TR-459 4.4), and rfc5880 6.8.1's
+   initial values apply when a session is created, which an activation
+   is not: that reading is this ADR's, and it is what makes a
+   switchover no Down. It holds while the switchover is shorter than
+   the detect multiplier times the interval, less two intervals; a
+   longer one is a Down at the gateway, correctly.
+
+5. **Off by default, set by the service profile or by RADIUS.** The
+   service profile, where a subscriber's QoS and NAT are, holds a
+   `bfd` container: `enabled`, false by default; `desired-min-tx` and
+   `required-min-rx`, in milliseconds, each 1000 by default and never
+   below 1000; `detect-multiplier`, 3 by default; and `down-action`.
+   An Accept may carry Veesix-BFD (26/66471/8, integer: 0 off, 1 on),
+   which overrides the profile's `enabled` for that session and sits
+   on the session context's AAA layer as the rates of ADR 0060 point 7
+   do; the timers and the action stay the profile's, and a subscriber
+   that needs others is given another profile by
+   Veesix-Service-Profile. The attribute joins the CoA-mutable set
+   beside the profile (ADR 0045 point 8): a CoA re-runs the services
+   stage and the entity is re-asserted, one upsert per member.
+   A configuration that never names BFD and a server that never sends
+   the attribute run no BFD and answer none. Negotiation, the
+   slow rate while not Up, jitter and Poll and Final are rfc5880's
+   (6.8.2 to 6.8.7). No authentication, no Demand mode of our own (a
+   gateway's is honoured), Required Min Echo RX Interval zero, the C
+   bit set since the session runs through a control plane outage.
+   IPv4 only: an IPv6 session is a second session by rfc5881 section 2
+   and no gateway asks for it.
+
+6. **AdminDown on every delete with a gateway listening.** When an
+   IPoE session with a known remote discriminator is deleted, the
+   user plane sends AdminDown with Diag 7 three times a second apart
+   (rfc5880 6.8.16: for a detection time), from what it kept of the
+   session for those seconds, and a re-add of the subscriber ends the
+   stint. The delete carries no cause: a gateway that released its
+   lease gets a notice it can ignore, and a session that is Down has
+   no remote discriminator and gets nothing.
+
+7. **On Down, the service profile's `down-action`.** `report`, the default:
+   the state changes and nothing else does. `clear-binding`: a session
+   that leaves Up by its detection time or by the gateway's Down is
+   ended as a keepalive timeout ends a PPP session, its Stop carrying
+   Lost-Carrier (rfc2866 5.10). A session that never came Up is never
+   cleared, and a gateway's own AdminDown is shown and clears nothing:
+   it is alive and has said BFD is off on purpose.
+
+8. **Contract.** `IpoeSession.bfd` (the local discriminator, the two
+   intervals, the multiplier), `Capabilities.ipoe_bfd`, a
+   `SessionEvent` for a session leaving Up with its diagnostic, and
+   the session's BFD state and counters in the statistics the user
+   plane already reports. A session on a group with a member that does
+   not advertise the capability is admitted without BFD, and its state
+   says so: BFD reports liveness and provides no service. A non-VPP
+   user plane implements the entity or does not advertise it.
+
+9. **What an operator sees.** Per session, on gNMI and in the CLI:
+   the state, both diagnostics, both discriminators, the negotiated
+   intervals, the multiplier, the last change, packets in and out,
+   the count of Downs, and the count of UDP 3785 packets reflected.
+
+## Consequences
+
+- A subscriber with BFD costs a packet each way per interval on the
+  active member. At 100,000 sessions and one second the main thread
+  builds about 114,000 frames a second with jitter; not measured. The
+  issue records the cost at 10,000, and the transmit moves to the
+  workers only if that measurement asks for it.
+- `bng-ipoe-input` gains one test on the UDP branch it already takes
+  for DHCP, measured in Clocks/Packet before it merges (rule 4).
+- The Passive end is quiet while Down (rfc5880 6.8.7: no transmit
+  with a zero remote discriminator), so the gateway learns of a
+  failure from its own detection time, never from osvbng's Down.
+- An unplanned member loss is longer than the default detection time
+  (about 23 s on the compact pair, m2-acceptance.md): the gateway
+  sees Down and the session comes back through Init. With
+  `clear-binding` the new active member has nothing to clear, since
+  it resumed nothing: a session ended by its gateway's renew is the
+  gateway's doing.
+- BFD is unauthenticated here: per-subscriber keys cannot be
+  provisioned. The protections are the IPoE source and MAC check that
+  found the session, TTL 255 on receive (rfc5881 section 5), the
+  discriminator check, and no state from a packet.
+- The switchover's own time against the bound is not measured, and
+  what a real gateway does with a resumed session and with Diag 7 is
+  the gateway's to prove.
+
+## Alternatives considered
+
+- **VPP's own BFD:** no Passive role, no session without a named peer
+  and an adjacency, the wrong source MAC, and it would take routed
+  BFD's port.
+- **The state machine in the control plane over the punt path:** every
+  packet of every session through the CPRi, and every session Down
+  whenever the control plane restarts.
+- **Active, as rfc5881 section 3 says, or a leaf to choose:** a packet
+  a second to every enabled subscriber that never answers; the leaf
+  is a second role to build and test that no gateway asks for.
+- **BFD state replicated to the backup through the control plane:**
+  keeps rfc5880's letter at an event and an entity update per session
+  per transition.
+- **A fresh session after a switchover:** always a Down at the
+  gateway, two to three seconds after it.
+- **A floor of 300 ms:** more than three packets a second per
+  subscriber and a finer wheel, before any cost is measured.
+- **A cause on the delete, so only clears and Disconnects send
+  AdminDown:** a field on the contract to spare a gateway a notice it
+  can ignore.
