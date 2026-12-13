@@ -76,6 +76,22 @@ or `make lab-down` for a standing rig, gives it back after box B's
 guest, its bridge and its functions are returned. Box B is driven
 over osvbng-dut's `ssh peer`: QEMU, the guest's SSH and its files.
 
+### The release's leg
+
+The suite is part of the cycle a release must pass (osvbng #653):
+the job `acceptance` of hw.yml runs it whole, in order and with its
+slow cases, on a rig built from the commit, and puts the result on
+that commit as the status `release-cycle/acceptance`, the fourth
+that `scripts/release-gate.sh` and release.yml's gate read. `make
+release-cycle` starts it with the NIC legs; alone it is a dispatch
+of hw.yml with `acceptance` set and `suites` none. It is a job of
+hw.yml so that the workflow orders it after the NIC legs, which need
+the ports the rig takes on both nodes; it runs on the runner of the
+node with the X520, which is node A and also the lab runner, so
+nightly.yml's suites queue for the same runner and never run beside
+it. Its teardown gives both nodes back whatever the outcome. The
+leg is about 25 minutes with VPP already built on the node.
+
 ### The boxes
 
 The release's qcow2 built from this checkout as release.yml builds it
@@ -210,6 +226,15 @@ session's issue.
 
 ## Found on the way
 
+- The first run of the whole suite in order, slow cases included,
+  was the leg's first dispatch and passed 14 of 14 (osvbng #654, run
+  49174878769): ACC-12 from the box ACC-11 had powered off, ACC-13
+  and ACC-14 from the state each case before left. Nothing in the
+  product or the suite needed changing.
+- GitHub's read of a commit's statuses straight after a write missed
+  the write once; a leg now tells `release-gate.sh` the status it
+  has just set, so the leg that ends last cannot leave the gate
+  pending on a cycle that passed.
 - The release's qcow2 booted Debian's cloud kernel, which has no i40e,
   iavf or ice, so an X710 VF had no driver and the installer refused
   it: fixed by osvbng #622 (the generic kernel).
