@@ -142,6 +142,17 @@ switchover back is the operator's commit of the group's
 up-a, where ACC-3 to ACC-10 read it, and the lead on whichever box has
 it: every reader finds the leader from the scrape.
 
+A box is updated (ACC-13) by the documented procedure
+(docs/deploy/packages.md): the group moved to the other box's member
+first, then `osvbng update plan` and `apply` of the bundle on the box.
+The rig builds 0.0.2 beside the 0.0.1 the image holds
+(tests/lib/host-bundles.sh, the same dataplane packages) and the case
+puts it on the box. The box is the one that leads, so the apply
+restarts a CP that leads; the rollback is made on a CP that follows,
+the lead handed to the other box first where the update left it on
+this one, so the box is updated in both roles. The case leaves both
+boxes on 0.0.1 and the group on up-a.
+
 Both boxes' BGP sessions to the core run BFD, set by the neighbor's
 `bfd` leaf in the one configuration and on the core's peer group (ADR
 0038 point 11): a box that loses power says nothing, and without it
@@ -169,7 +180,7 @@ session's issue.
 | ACC-10 | operate it: show the subscribers, read the metrics, commit configuration by gNMI, NETCONF and the CLI | 26, 27, 28, 34 | green (osvbng #637) |
 | ACC-11 | lose the box that leads, by power off: every subscriber stays online and forwarding, the other CP leads, accounting continues | 50, 03, 10, 13-radius-switchover | green (osvbng #641) |
 | ACC-12 | bring the lost box back: it rejoins as backup, and a switchover back keeps every subscriber | 03, 10, 20, 50 | green (osvbng #643) |
-| ACC-13 | update one box with `osvbng update` while subscribers are online, and roll it back | 56 | red |
+| ACC-13 | update one box with `osvbng update` while subscribers are online, and roll it back | 56 | green (osvbng #646) |
 | ACC-14 | take the reconnect storm after a whole-site outage: every subscriber back online | 19 | red |
 
 ## Rules for the queue
@@ -247,3 +258,23 @@ session's issue.
   #640 in the release's image: the case's own loss passed inside
   ACC-11's bounds, the lease for the lead and thirty seconds more for
   the group.
+- `osvbng update` could not finish on a pair. It judged the control
+  plane by a bare `osvbng show` on loopback, which a CP that follows
+  does not serve and a TLS listener with a credentials file refuses:
+  on the rig the leading box answered `error reading server preface`
+  and the following box `connection refused`, so an apply would wait
+  its sixty seconds and roll back, and the rollback's check fail the
+  same way. Fixed by osvbng #645 (ADR 0108): the CP tells systemd
+  when it is ready and the tool reads the unit.
+- A CP restarted where it led has the lead back before the other box
+  asks: it released at its stop and acquired 6 ms after its start,
+  inside the other candidate's retry period. So an update of the box
+  that leads does not move the lead, as a rule, and the CP is ready
+  as a follower only once it knows another holds the lease; ACC-13's
+  first run found the first build of #645 saying so too early.
+- `osvbng update` installs with dpkg's `--force-confold`: the pair's
+  and the northbound's flags in `cp.env` and `up.env` are kept across
+  an update and a rollback, which ACC-13 asserts by their hashes.
+- ACC-13 updates one box and rolls it back. The second box's update,
+  which finishes a pair, an update with the member active, and one
+  that changes the dataplane packages have not run on the rig.
