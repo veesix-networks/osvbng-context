@@ -109,8 +109,8 @@ session's issue.
 | ACC-1 | install both boxes from the release's packages and see both healthy | 56, 57, 58 | green (osvbng #624) |
 | ACC-2 | run them as a pair: one CP leads, both UPs in one group, the witness voting | 50, 03 | green (osvbng #624) |
 | ACC-3 | peer with the core over BGP and see there the pools that carry every subscriber's address and prefix, from the box that leads the group only (a subscriber's own routes reach the core under its pool, research/framed-route.md) | 12, 13-routing-policy | green (osvbng #624) |
-| ACC-4 | bring an IPoE subscriber online on QinQ, dual stack (DHCPv4, DHCPv6 IA_NA and IA_PD), authorised by RADIUS | 04, 11, 15, 17 | red |
-| ACC-5 | bring a PPPoE subscriber online on QinQ, dual stack (IPCP, IPv6CP, DHCPv6 IA_PD), CHAP against RADIUS | 06-pppoe-radius, 07 | red |
+| ACC-4 | bring an IPoE subscriber online on QinQ, dual stack (DHCPv4, DHCPv6 IA_NA and IA_PD), authorised by RADIUS | 04, 11, 15, 17 | green (osvbng #627) |
+| ACC-5 | bring a PPPoE subscriber online on QinQ, dual stack (IPCP, IPv6CP, DHCPv6 IA_PD), CHAP against RADIUS | 06-pppoe-radius, 07 | green (osvbng #627) |
 | ACC-6 | see accounting Start, Interim and Stop for both at RADIUS | 06-pppoe-radius, 11 | red |
 | ACC-7 | shape both subscribers from RADIUS and see the rate enforced | 32, 33 | red |
 | ACC-8 | NAT both subscribers' IPv4 and receive the CGNAT log | 36, 37, 41 | red |
@@ -146,5 +146,18 @@ session's issue.
 - FRR applies rfc8212 to eBGP: a session without an import and an
   export policy exchanges nothing. The configuration carries both.
 - At VPP's start the X520's PF logs "VF attempted to set invalid mac"
-  a few times for box A's uplink while the VF resets; the port works.
-  Not looked into further.
+  a few times for box A's uplink: VPP asks the VF to hold multicast
+  MACs (01:00:5e and 33:33 groups) as unicast filter entries and
+  ixgbevf refuses each with -34, which box A's UP log repeats as
+  `dpdk_add_del_mac_address ... -34`. Nothing is lost: the rig puts
+  the PF in all-multicast and the multicast arrives that way (ACC-3's
+  IPv6 BGP over link-local depends on it).
+- Box A's access function and bngblaster's are functions of one
+  ConnectX-5 port, and its e-switch delivers a unicast frame between
+  two functions only to a MAC in the receiver's filter; any other
+  destination leaves by the wire, promiscuous or not. Box A's OFFER,
+  DHCPv6 Reply and PADO to the subscribers' MACs never reached
+  bngblaster until the rig put each subscriber's MAC in its function's
+  filter (osvbng #627), as a box holds its group's virtual MAC in its
+  own. A row that raises bngblaster's session count gets the MACs from
+  the same setting.
