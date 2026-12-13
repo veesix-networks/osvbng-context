@@ -39,8 +39,10 @@ the control plane; the user plane's check is unchanged.
 
 1. `osvbng-cp` sends `READY=1` with a status line to the socket in
    `NOTIFY_SOCKET` (internal/sdnotify, a datagram, no library):
-   - a follower once its vote is served and its shipping client
-     runs, status `following`;
+   - a follower once it knows another replica holds the lease, its
+     vote served and its shipping client running, status `following`.
+     A candidate that has just started knows no holder and says
+     nothing yet: it may be about to lead;
    - a leader once every component has applied the running
      configuration, the same `converged` the old check asked for,
      status `leading`;
@@ -72,8 +74,16 @@ the control plane; the user plane's check is unchanged.
   whose configuration never converges stays activating, and a start
   typed by hand waits until interrupted. The user plane's unit is not
   ordered after the control plane's, so its start is not held.
-- On a pair an update of the box that leads moves the lead: the stop
-  is a graceful one, which hands it over at once (ADR 0090 point 3).
+- On a pair an update of the box that leads gives the lead up at its
+  graceful stop (ADR 0090 point 3) and, on the acceptance rig, had it
+  back 6 ms after its start, before the other control plane's next
+  attempt. So the box that led is judged as a leader, converged, and
+  that is why a candidate with no holder known is not yet following:
+  the first build said `following` at once and the update kept a
+  release whose leader it had not waited for.
+- A control plane that can neither find a leader nor become one, its
+  peer and the witness both away, is never ready, and an update there
+  rolls back.
 - The check for a follower is weaker than a leader's: a release whose
   reconcilers fail on the running configuration is found only when
   that box leads. Updating a pair one box at a time, the second box's
