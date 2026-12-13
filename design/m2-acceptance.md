@@ -101,6 +101,13 @@ from RADIUS, routes to the core over BGP. A case adds nothing to the
 configuration that a later case relies on, so the suite reads as one
 ISP's day.
 
+The dynamic authorization server (ACC-9) is enabled with no
+listen-address, which is how one configuration serves both CPs (ADR
+0056): the CP that leads binds every address of its own and replies
+from the one a request was sent to. The RADIUS server is its one
+client and sends to the leading box's management address, the source
+of the session's accounting.
+
 ## The acceptance list
 
 "Alone" names the suites that prove the item in isolation today.
@@ -118,7 +125,7 @@ session's issue.
 | ACC-6 | see accounting Start, Interim and Stop for both at RADIUS | 06-pppoe-radius, 11 | green (osvbng #629) |
 | ACC-7 | shape both subscribers from RADIUS and see the rate enforced | 32, 33 | green (osvbng #631) |
 | ACC-8 | NAT both subscribers' IPv4 and receive the CGNAT log | 36, 37, 41 | green (osvbng #633) |
-| ACC-9 | change a live subscriber's rate by CoA and end one by Disconnect | 18 | red |
+| ACC-9 | change a live subscriber's rate by CoA and end one by Disconnect | 18 | green (osvbng #635) |
 | ACC-10 | operate it: show the subscribers, read the metrics, commit configuration by gNMI, NETCONF and the CLI | 26, 27, 28, 34 | red |
 | ACC-11 | lose the box that leads, by power off: every subscriber stays online and forwarding, the other CP leads, accounting continues | 50, 03, 10, 13-radius-switchover | red |
 | ACC-12 | bring the lost box back: it rejoins as backup, and a switchover back keeps every subscriber | 03, 10, 50 | red |
