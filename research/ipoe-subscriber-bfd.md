@@ -857,6 +857,10 @@ Not established by this note:
    to a resumed session. FRR stands in for it in the lab, and its
    handling of AdminDown was not read from source. The gateway's own
    six checks are outside this repository.
+   Answered on 2026-12-13: an RDK-B gateway passed them against osvbng
+   main (ADR 0109, the amendment "proven against a real gateway"). A
+   switchover with that gateway attached has not run; tests/59 runs it
+   with bfdd.
 7. Whether BFD packets count in the subscriber's accounting octets.
    The frames built from the rewrite bypass the encap node and its
    counters; the received ones pass `bng-ipoe-input`'s counter unless

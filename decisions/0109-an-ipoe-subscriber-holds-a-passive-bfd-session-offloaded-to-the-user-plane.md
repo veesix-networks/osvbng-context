@@ -258,3 +258,31 @@ Not proven: the session running through a control plane outage in the
 lab, a dataplane restart's Diag 4 (the plugin starts a session with
 Diag 0), a real gateway's firmware, and the ledger rows left open in
 research/ipoe-subscriber-bfd.md.
+
+## Amendment (2026-12-13): proven against a real gateway
+
+An RDK-B gateway running a single-hop BFD client (Active, 1 s, 1 s,
+3) against osvbng main at 495455bc, on QinQ 100.7, in a lab outside
+this repository:
+
+- Both ends Up at one second with a detection time of three.
+- A cleared subscriber: AdminDown with Diag 7 arrived, the gateway
+  asked for its lease again 0.6 s later, osvbng had the session back
+  at 4.3 s and BFD was Up at 6.7 s. The same clear with the gateway on
+  the echo fallback, before osvbng answered BFD, took 12 s.
+- A cut link: both ends Down within 2.8 s, Up again 1.2 s after it
+  was restored.
+- BFD off in the profile: the gateway fell back to rfc9747 echo, which
+  osvbng reflected and counted.
+- The draft's probe ran beside BFD on the same session and stayed Up.
+
+One thing the gateway side had to change, which any gateway will meet:
+its firewall dropped osvbng's packets. A gateway's inbound policy is
+drop, nothing opens UDP 3784, and connection tracking does not match
+them to the gateway's own flow, since each end sends from its own
+source port (rfc5881 section 4). The client now reads BFD off the
+interface below the firewall and still accepts only TTL 255 from the
+BNG. The operator docs say so.
+
+That closes "a real gateway's firmware" in the list above; the rest
+of it stands.
