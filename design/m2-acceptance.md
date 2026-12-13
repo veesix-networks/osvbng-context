@@ -121,6 +121,23 @@ CP has one gNMI listener, so the box's own CLI goes through TLS too,
 with the CA and a token; every case runs it that way. A station finds
 the CP that leads from the scrape and commits there.
 
+A box loses power (ACC-11) by its QEMU being killed on its node, no
+shutdown and no flush, with the guest's disk, its taps and its
+functions left as they are (tests/lib/host-vm.sh `power-off`), and is
+started again on that disk (`power-on`). "The box that leads" is the
+box holding both the CP that leads and the group's active member, the
+worst single loss (Brandon, 2026-12-13): the case finds the active
+member's box and, where the other box's CP leads, has that CP stopped
+gracefully first so the lead moves. Either box can be the one, so a
+rerun loses whichever holds the group. The case leaves the box off;
+the suite's setup keeps a rig whose box is off, and ACC-12 starts it.
+
+Both boxes' BGP sessions to the core run BFD, set by the neighbor's
+`bfd` leaf in the one configuration and on the core's peer group (ADR
+0038 point 11): a box that loses power says nothing, and without it
+the core kept the dead box's path, the best of the two, for FRR's
+180 s hold time.
+
 ## The acceptance list
 
 "Alone" names the suites that prove the item in isolation today.
@@ -140,7 +157,7 @@ session's issue.
 | ACC-8 | NAT both subscribers' IPv4 and receive the CGNAT log | 36, 37, 41 | green (osvbng #633) |
 | ACC-9 | change a live subscriber's rate by CoA and end one by Disconnect | 18 | green (osvbng #635) |
 | ACC-10 | operate it: show the subscribers, read the metrics, commit configuration by gNMI, NETCONF and the CLI | 26, 27, 28, 34 | green (osvbng #637) |
-| ACC-11 | lose the box that leads, by power off: every subscriber stays online and forwarding, the other CP leads, accounting continues | 50, 03, 10, 13-radius-switchover | red |
+| ACC-11 | lose the box that leads, by power off: every subscriber stays online and forwarding, the other CP leads, accounting continues | 50, 03, 10, 13-radius-switchover | green (osvbng #641) |
 | ACC-12 | bring the lost box back: it rejoins as backup, and a switchover back keeps every subscriber | 03, 10, 50 | red |
 | ACC-13 | update one box with `osvbng update` while subscribers are online, and roll it back | 56 | red |
 | ACC-14 | take the reconnect storm after a whole-site outage: every subscriber back online | 19 | red |
@@ -191,3 +208,21 @@ session's issue.
   it with `-ca`, `-server-name` and `-token-file`). `osvbng install`
   writes the loopback listener and knows nothing of the other; an
   operator edits `cp.env` by hand.
+- A user plane never left a control plane whose host lost power: its
+  connections carried no transport keepalive, so nothing closed them
+  and the surviving box's user plane did not associate with the CP
+  that took over on its own box. Fixed by osvbng #639 (ADR 0010).
+- A CP that took over never declared lost the member that died with
+  the CP it took over from, since an association it never held never
+  ends, and the group stayed on the dead member for the fault window,
+  fifteen minutes by default. Fixed by osvbng #640 (ADR 0046 point
+  11).
+- With both fixed, the pair's own times on ACC-11, twice, one box
+  each: the other CP led 15.3 s after the power was lost, which is the
+  lease's duration (ADR 0090), and the group was active on the other
+  member at 23.1 and 24.2 s, the hold of ADR 0046 point 11 after the
+  CP served. bngblaster's PPPoE session, with LCP echoes every 10 s
+  and three misses, stayed up across it. A shorter outage is a
+  shorter lease, which no row asks for.
+- ACC-11 is the first lab run of the neighbor's `bfd` leaf: no suite
+  proves BFD alone.
