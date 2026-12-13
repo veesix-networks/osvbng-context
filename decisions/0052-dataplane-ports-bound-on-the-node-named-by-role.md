@@ -702,3 +702,30 @@ receiving and acting on every IPv4 and IPv6 frame to the port's MAC;
 from the role name or the node, which is an invented address (rule
 8a) where the interface already has one; setting the MAC on an
 adopted port, point 5.
+
+## Amendment (2026-12-13): the kernel interface under an af_packet port has room for two tags
+
+The amendment of 2026-11-06 sized the kernel interface under an
+af_packet port to the port's MTU. The port's `mtu` is its circuits'
+L3 MTU, the tags being the UP's to add (osvbng-user-planes.yang, and
+the PPPoE verifier's "max-payload plus 8" with no tags counted), but
+the kernel counts a frame's tags against its interface's MTU, and
+af_packet's send refuses a frame longer than the MTU and one tag. A
+QinQ subscriber's full-size downstream frame, 1500 bytes of IP and
+eight of tags, was dropped by the kernel: pings passed and downloads
+stalled (found by a gateway's IPoE session in a containerlab run,
+2026-12-13). On a port carrying a mirror pair linux-cp had already
+raised the kernel MTU above the port's, which hid it on the uplinks.
+
+1. The driver sets the kernel interface under an af_packet port to the
+   port's MTU plus 8, two tags, the most a circuit's handover stacks.
+   VPP's interfaces keep the port's MTU. A refusal names both numbers.
+2. The far end of the link is the node's: an access network that
+   carries a QinQ circuit's full-size frame carries the extra eight
+   bytes, as tests/01's access link now does at 1600.
+3. A DPDK port is unaffected: the NIC's own frame size allows for VLAN
+   tags, as the hardware suites' QinQ circuits at 1500 show.
+
+Proof: tests/01 "A Full-Size Packet Crosses The QinQ Circuit Both
+Ways", a 1500 byte stream each way through the QinQ circuit at the
+unset port MTU, the kernel interface read at 1508.
