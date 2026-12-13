@@ -132,6 +132,16 @@ gracefully first so the lead moves. Either box can be the one, so a
 rerun loses whichever holds the group. The case leaves the box off;
 the suite's setup keeps a rig whose box is off, and ACC-12 starts it.
 
+The box comes back (ACC-12) by `power-on`, on the disk it lost power
+with. The case takes a box that is off as it finds it; run alone with
+both boxes on, it loses the box that leads itself first, ACC-11's loss
+without its readings, since each case runs alone under `make
+lab-case`. The promotion is never reverted (ADR 0046 point 2), so the
+switchover back is the operator's commit of the group's
+`active-member` on the CP that leads. The case leaves the group on
+up-a, where ACC-3 to ACC-10 read it, and the lead on whichever box has
+it: every reader finds the leader from the scrape.
+
 Both boxes' BGP sessions to the core run BFD, set by the neighbor's
 `bfd` leaf in the one configuration and on the core's peer group (ADR
 0038 point 11): a box that loses power says nothing, and without it
@@ -158,7 +168,7 @@ session's issue.
 | ACC-9 | change a live subscriber's rate by CoA and end one by Disconnect | 18 | green (osvbng #635) |
 | ACC-10 | operate it: show the subscribers, read the metrics, commit configuration by gNMI, NETCONF and the CLI | 26, 27, 28, 34 | green (osvbng #637) |
 | ACC-11 | lose the box that leads, by power off: every subscriber stays online and forwarding, the other CP leads, accounting continues | 50, 03, 10, 13-radius-switchover | green (osvbng #641) |
-| ACC-12 | bring the lost box back: it rejoins as backup, and a switchover back keeps every subscriber | 03, 10, 50 | red |
+| ACC-12 | bring the lost box back: it rejoins as backup, and a switchover back keeps every subscriber | 03, 10, 20, 50 | green (osvbng #643) |
 | ACC-13 | update one box with `osvbng update` while subscribers are online, and roll it back | 56 | red |
 | ACC-14 | take the reconnect storm after a whole-site outage: every subscriber back online | 19 | red |
 
@@ -226,3 +236,14 @@ session's issue.
   shorter lease, which no row asks for.
 - ACC-11 is the first lab run of the neighbor's `bfd` leaf: no suite
   proves BFD alone.
+- ACC-12 found no defect. The returned box's user plane dials its own
+  box's CP first, which follows and serves nothing, then the CP that
+  leads on the other box; it boots from a mirror that last held the
+  group active and still came up BACKUP with nothing announced and
+  the core's paths unmoved (ADR 0046 point 10, with a CP up). The
+  same return with no CP up anywhere is that point's open edge and no
+  row asks for it.
+- ACC-12's rig was the first built from main with osvbng #639 and
+  #640 in the release's image: the case's own loss passed inside
+  ACC-11's bounds, the lease for the lead and thirty seconds more for
+  the group.
