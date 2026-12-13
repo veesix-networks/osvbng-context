@@ -54,8 +54,9 @@ binding (deploy/deb/bind-dpdk-ports.sh).
   but the suite's SSH from the node's loopback.
 - L4 is the boxes' management network (ADR 0107's amendment): the
   CPs' votes and journal shipping, each UP's SCi and CPRi to the other
-  box's CP, the witness and RADIUS, on 172.30.60.0/24 (witness .2,
-  RADIUS .3, box A .11, box B .12), a network only the pair and its
+  box's CP, the witness, RADIUS and the CGNAT log, on 172.30.60.0/24
+  (witness .2, RADIUS .3, the collector .4, box A .11, box B .12), a
+  network only the pair and its
   servers are on, as deploy/box asks. Docker's FORWARD policy drops
   what is bridged unless allowed, so the rig accepts the bridge's own
   traffic in DOCKER-USER on both nodes while it stands.
@@ -87,9 +88,12 @@ address) and `up.env` naming both CPs, its own first. The witness is
 `osvbng-cp -lease-witness` in a container on node A, so it fails with
 node A and survives node B.
 
-Kea and the CGNAT log collector are containers on node A on the core
-router's far side, beside bngblaster's network interface; each joins
-the topology with the first row that reads it (ACC-8 the collector).
+Kea is a container on node A on the core router's far side, beside
+bngblaster's network interface, and joins the topology with the first
+row that reads it. The CGNAT log collector, which joined with ACC-8,
+is a container on node A on L4 beside RADIUS (Brandon, 2026-12-13):
+the CP exports the log from the box's own network, as it reaches a
+RADIUS server, and the core's far side is not on that network.
 
 One configuration, committed once, carries every case: subscribers
 on QinQ, IPoE and PPPoE dual stack, RADIUS for both, QoS and CGNAT
@@ -113,7 +117,7 @@ session's issue.
 | ACC-5 | bring a PPPoE subscriber online on QinQ, dual stack (IPCP, IPv6CP, DHCPv6 IA_PD), CHAP against RADIUS | 06-pppoe-radius, 07 | green (osvbng #627) |
 | ACC-6 | see accounting Start, Interim and Stop for both at RADIUS | 06-pppoe-radius, 11 | green (osvbng #629) |
 | ACC-7 | shape both subscribers from RADIUS and see the rate enforced | 32, 33 | green (osvbng #631) |
-| ACC-8 | NAT both subscribers' IPv4 and receive the CGNAT log | 36, 37, 41 | red |
+| ACC-8 | NAT both subscribers' IPv4 and receive the CGNAT log | 36, 37, 41 | green (osvbng #633) |
 | ACC-9 | change a live subscriber's rate by CoA and end one by Disconnect | 18 | red |
 | ACC-10 | operate it: show the subscribers, read the metrics, commit configuration by gNMI, NETCONF and the CLI | 26, 27, 28, 34 | red |
 | ACC-11 | lose the box that leads, by power off: every subscriber stays online and forwarding, the other CP leads, accounting continues | 50, 03, 10, 13-radius-switchover | red |
