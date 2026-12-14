@@ -225,7 +225,8 @@ DH6-1 to DH6-227 are rfc9915 and its option RFCs, DH6-228 to DH6-233
 rfc9131, DH6-234 to DH6-300 rfc6221 and TR-459, DH6-301 to DH6-466
 rfc4861, rfc4862, rfc8106, rfc4191, rfc7084 and rfc4941, DH6-467 to
 DH6-472 the solicited RA where a circuit holds many subscribers
-(vbng #599: rfc4861 6.2.6 again, rfc6085, rfc7772).
+(vbng #599: rfc4861 6.2.6 again, rfc6085, rfc7772), DH6-473 a client
+that unicasts to the server behind the relay (osvbng #661).
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
@@ -388,7 +389,7 @@ DH6-472 the solicited RA where a circuit holds many subscribers
 | DH6-157 | ORO: "A client MUST include an Option Request option in a Solicit, Request, Renew, Rebind, or Information-request message"; "The Option Request option MUST NOT include the following option codes": Client Identifier, Server Identifier, IA_NA, IA_TA ("option obsoleted"), IA_PD, IA Address, IA Prefix, ORO, Elapsed Time, Preference, Relay Message, Authentication, Server Unicast ("option obsoleted"), Status Code, Rapid Commit, User Class, Vendor Class, Interface-Id, Reconfigure Message, Reconfigure Accept; "Other top-level option codes MUST appear in the Option Request option or they will not be sent by the server. Only top-level option codes MAY appear in the Option Request option. Option codes encapsulated in a container option SHOULD NOT appear"; "See [IANA-OPTION-DETAILS] for the authoritative list of which option codes are required, permitted, or forbidden" (rfc8415's Table 4 is gone). The ORO is never echoed; the server answers it with the requested options. Role: server, proxy. | rfc9915 sec 21.7 | done | `TestParseReadsTheClientMessage`, `TestReleaseAndDecline`; the scripted client builds them |
 | DH6-158 | Elapsed Time option (8): "A client MUST include an Elapsed Time option in messages"; hundredths of a second since the first message of the exchange, 0 in the first message, 0xffff saturates; "Servers and relay agents use the data value in this option as input to policy that controls how a server responds to a client message. For example, the Elapsed Time option allows a secondary DHCP server to respond to a request when a primary server has not answered in a reasonable time." Role: server, relay, proxy. | rfc9915 sec 21.9 | n/a | n/a, the note |
 | DH6-159 | Relay Message option (9): "In a Relay-forward message, the received message, relayed verbatim to the next relay agent or server; in a Relay-reply message, the message to be copied and relayed to the relay agent or client whose address is in the peer-address field of the Relay-reply message." Role: relay, server, proxy (upstream). | rfc9915 sec 21.10 | done | `TestParseReadsTheClientMessage`, `TestBuildAndDatagramRoundTrip`; #204 for the Relay Message |
-| DH6-160 | Server Unicast option (12): "The Server Unicast option is obsolete. Please refer to [RFC8415] for historical information on this option. The server MUST NOT send this option. When any entity receives the Server Unicast option, the option SHOULD be ignored and the message processing should continue as usual." (rfc8415's format and its "a server should only send a Server Unicast option to a client when relay agents are not sending relay agent options" are gone.) Role: server, proxy. | rfc9915 sec 21.12 | done | `TestParseReadsTheClientMessage`, `TestBuildAndDatagramRoundTrip`; #204 for the Relay Message |
+| DH6-160 | Server Unicast option (12): "The Server Unicast option is obsolete. Please refer to [RFC8415] for historical information on this option. The server MUST NOT send this option. When any entity receives the Server Unicast option, the option SHOULD be ignored and the message processing should continue as usual." (rfc8415's format and its "a server should only send a Server Unicast option to a client when relay agents are not sending relay agent options" are gone.) Role: server, proxy. | rfc9915 sec 21.12 | done | `TestParseReadsTheClientMessage`, `TestBuildAndDatagramRoundTrip`; `TestProxyRewriteRemovesTheServerUnicastOption` (the proxy is the server toward the client and removes an upstream's option); tests/14 "A Relayed Client Sent The Server Unicast Option Is Unanswered By Unicast And Rebinds Through The Relay" (under RELAY the upstream's message passes whole, 19.2) |
 | DH6-161 | Status Code option (13): status-message is "A UTF-8 encoded [RFC3629] text string suitable for display to an end user. MUST NOT be NUL-terminated"; the option "may appear in the 'options' field of a DHCP message and/or in the 'options' field of another option. If the Status Code option does not appear in a message in which the option could appear, the status of the message is assumed to be Success." Codes (Table 3): Success 0, UnspecFail 1 ("sent by a server"; rfc8415 said by a client or a server), NoAddrsAvail 2, NoBinding 3, NotOnLink 4, UseMulticast 5 ("Obsoleted; no longer used."), NoPrefixAvail 6. Role: server, proxy. | rfc9915 sec 21.13, 7.5 | done | `TestParseReadsTheClientMessage`, `TestBuildAndDatagramRoundTrip`; #204 for the Relay Message |
 | DH6-162 | Rapid Commit option (14): "A client MAY include this option in a Solicit message"; "A server MUST include this option in a Reply message sent in response to a Solicit message when completing the Solicit/Reply message exchange." Role: server, proxy. | rfc9915 sec 21.14 | done | `TestSolicitWithRapidCommitReplies`, `TestSolicitAdvertisesWithPreference255`; tests/04 both blaster runs; tests/15 "Rapid Commit Off Takes The Advertise And Request Path" |
 | DH6-163 | Vendor options: "Servers and clients MUST NOT include more than one instance of OPTION_VENDOR_CLASS with the same Enterprise Number"; "Servers and clients MUST NOT send more than one instance of the Vendor-specific Information option with the same Enterprise Number"; vendor-option-data "MUST be encoded as a sequence of code/length/value fields"; "Servers only return the Vendor-specific Information options if specified in Option Request options from clients". Role: server, proxy (if vendor options are ever returned). | rfc9915 sec 21.16, 21.17 | done | `TestParseReadsTheClientMessage`, `TestBuildAndDatagramRoundTrip`; #204 for the Relay Message |
@@ -701,6 +702,7 @@ DH6-472 the solicited RA where a circuit holds many subscribers
 | DH6-470 | The suggested procedure for the multicast answer: "If the router sent a multicast Router Advertisement (solicited or unsolicited) within the last MIN_DELAY_BETWEEN_RAS seconds, schedule the advertisement to be sent at a time corresponding to MIN_DELAY_BETWEEN_RAS plus the random value after the previous advertisement was sent." (a PPPoE or L2TP link's answer, ADR 0089 point 6) | rfc4861 sec 6.2.6 | done | tests/46 "A Flood Of Solicitations Gets One Advertisement In Three Seconds And The Rest Are Counted" (the link's floor holds with the random value added to it; bng_srg_ra.c ra_solicited_multicast) |
 | DH6-471 | Host: "a host SHOULD transmit up to MAX_RTR_SOLICITATIONS Router Solicitation messages, each separated by at least RTR_SOLICITATION_INTERVAL seconds" (3 and 4 s, section 10; the intake limit of one per 3.5 s per subscriber passes every one, ADR 0089 point 3) | rfc4861 sec 6.3.7 | n/a | binds the CPE; the intake limit is sized against it |
 | DH6-472 | House rule (ADR 0089, ADR 0087 point 25): no limit on a solicited RA is scoped wider than one subscriber. On a circuit holding many subscribers every solicitation is answered within MAX_RA_DELAY_TIME however many others are pending, one subscriber's flood spends only its own budget, and the all-nodes floor of DH6-363 holds per subscriber | ADR 0089 points 1 to 3 | done | tests/15 "A Storm Of Solicitations From Distinct C-VLANs Of One S-VLAN Is Answered Within A Second Each" (300 of 300, the slowest 0.509 s), "A Solicitation From The Unspecified Address Is Answered To All-Nodes At The Solicitor's MAC" and "A Subscriber's Second Solicitation Inside The Interval Spends Only Its Own Budget"; the rig's rs-flood scenario (one subscriber at 100,000 pps takes nothing from 32,000 others) |
+| DH6-473 | House rule (ADR 0042 amendment of 2026-12-14, osvbng #661): a subscriber's DHCPv6 message is the control plane's whatever its destination. A client that was sent the Server Unicast option "SHOULD unicast any Request, Renew, Release, and Decline messages to the server" (rfc8415 18.2), and behind a relay that server is not this node; rfc9915 has servers and relays not accept such a message ("Relay agents SHOULD NOT accept unicast messages from clients") and the client "will eventually switch back to sending multicast messages (such as after the lease's rebinding time is reached or the client is rebooted)". That holds only when nothing answers the unicast message, so the user plane must not route it to the server: on every access protocol a session's UDP datagram to port 547 is handed to the control plane, which drops and counts it (DH6-222, DH6-223). Role: relay, proxy, server; the user plane. | rfc9915 sec 16; rfc8415 sec 18.2, 21.12 | done | tests/14 "A Relayed Client Sent The Server Unicast Option Is Unanswered By Unicast And Rebinds Through The Relay"; `TestRelay6ValidatesByMode` |
 
 ## Options the spec leaves open, and the choice
 
@@ -1354,11 +1356,86 @@ the recommendation.
   driven by the pppoe frontend and bng_pppoe's IPv6 node, and the
   prefix list is in the RA message for it; nothing in step 6 assumes
   the Ethernet encapsulation beyond the frame builder.
-- The independent dual-stack mode (b), Reconfigure, Server Unicast,
-  IA_TA, Prefix Exclude, the cp-d relay path, Bulk and Active
+- The independent dual-stack mode (b), Reconfigure, Server Unicast
+  (never sent; a client an upstream told to unicast is "A client that
+  unicasts to the server behind the relay", below), IA_TA, Prefix Exclude, the cp-d relay path, Bulk and Active
   Leasequery (rfc8987 S-1, S-3), NUD toward subscribers, SLAAC-only
   session establishment (up-contract.md audit item 7, by policy), the
   CoA-driven re-addressing Reconfigure would serve.
+
+### A client that unicasts to the server behind the relay (osvbng #661)
+
+Sources read for this: rfc8415 18.2 (the paragraph on unicast after a
+Server Unicast option), 18.4, 21.12 and 22 (the malicious server);
+rfc9915 16, 19.2, 21.12 and Appendix A; Kea's dhcp6_srv.cc
+`testUnicast` and std_option_defs.h at 3.0.1 and master; bng_ipoe's
+bng_ipoe_input6.c and bng_pppoe_input.c at osvbng-vpp e7d511e.
+
+What the specs say. rfc8415 let a server send the Server Unicast
+option, after which the client "SHOULD unicast any Request, Renew,
+Release, and Decline messages to the server", and warned that "the
+server should enable the use of unicast only when relay agent options
+will not be used" (18.2, 21.12). rfc9915 obsoletes the option: "The
+server MUST NOT send this option. When any entity receives the Server
+Unicast option, the option SHOULD be ignored" (21.12); "Servers SHOULD
+NOT accept unicast traffic from clients" and "Relay agents SHOULD NOT
+accept unicast messages from clients" (16); a client that still
+unicasts "causes no harm and the client will eventually switch back to
+sending multicast messages (such as after the lease's rebinding time
+is reached or the client is rebooted)" (16).
+
+What was there, on tests/14 at osvbng 9a2e9e43 (2026-12-14). bng_ipoe
+took DHCPv6 only from ip6-local, so a session's datagram to port 547
+at the server's global address was transit. A relayed client renewed
+by unicast from its leased address to Kea's: the user plane routed it,
+Kea 3.0.4 answered it directly (it had sent no option; Kea answers a
+unicast Renew regardless), the control plane logged nothing, and at
+180 s it ended the session ("lease expired, session terminated")
+while the client held a lease renewed at 20 s. rfc9915's "no harm"
+did not hold, because something answered. bng_pppoe and bng_l2tp
+already hand every datagram to port 547 to the control plane, which
+drops a unicast one (DH6-223), so the same client was treated two ways
+by access protocol. DHCPv4 had the same defect in the same place and
+its user plane takes every client message (DH4-46). Under PROXY the
+upstream's option passed through the rewrite under our DUID, which
+21.12's MUST NOT forbids of the server the proxy is.
+
+The options, and the choice (Brandon, 2026-12-14; ADR 0042's
+amendment of that date):
+
+1. The user plane hands a session's datagram to port 547 to the
+   control plane whatever its destination, and the relay drops a
+   unicast one as rfc9915 16 has it. Chosen. The client's Renew is
+   unanswered from T1 to T2 and its multicast Rebind is relayed; a
+   unicast Release is lost and that session stays until its lease
+   expires, the server holding the lease as long. No control plane
+   change, and IPoE, PPPoE and L2TP agree.
+2. The same punt, and the relay forwards a unicast Request, Renew,
+   Release or Decline addressed to one of the circuit's servers, as
+   DH4-46 does for DHCPv4. Rejected: it contradicts rfc9915's SHOULD
+   NOT for a client behaviour the same RFC retires, and adds relay
+   code on three frontends for it.
+3. Leave the routing and tell operators not to configure the option.
+   Rejected: the session is lost for any client that unicasts, whether
+   or not the server sent the option.
+
+The proxy removes the option from what it sends (21.12, DH6-160); the
+relay passes the upstream's message whole (19.2) and the client that
+honours the option is then unanswered by unicast, as above.
+
+Rule 9: the rule is each session plugin's (bng_ipoe's filter here,
+bng_pppoe's and bng_l2tp's in-band rule already) and the drop is the
+dhcpv6 package's validation, which no frontend repeats; a non-VPP user
+plane states it as "a subscriber's DHCPv6 is punted whatever its
+destination". Rule 10: the filter runs on whichever member is active;
+a backup member's circuit receives nothing from the subscriber; the
+record of a Rebind in flight at a switchover is the relay's own
+(osvbng #657).
+
+Not covered: a client that unicasts on a PPPoE or an L2TP session in
+the lab (the in-band rule and `TestRelay6ValidatesByMode` cover it),
+a unicast Release's session held to its lease's end as a case, the
+rule's cost at 100,000 sessions beyond the perf rig's forward path.
 
 ## What the tree holds today (read at osvbng 6f2d430, contract v0.4)
 
@@ -2290,8 +2367,14 @@ line or a manual section in the reading record
   read that as upstream failure; Release of an unknown lease gets
   NoBinding in the IA; Decline moves the lease to declined for
   `decline-probation-period` (86400) with Success; one lease per IA;
-  the Unicast option is deprecated and never sent, and a direct
-  unicast query is dropped as an RFC violation.
+  the Unicast option is deprecated but still defined (`unicast`, code
+  12, std_option_defs.h) and is sent when configured with
+  `always-send`; a direct unicast Solicit, Confirm, Rebind or
+  Information-request is dropped as an RFC violation
+  (dhcp6_srv.cc `testUnicast`, DHCP6_PACKET_DROP_UNICAST), while a
+  direct unicast Request, Renew, Release or Decline is answered,
+  whether or not the option was sent (read at Kea 3.0.1 and master,
+  seen on 3.0.4 in tests/14).
 - Timers: `valid-lifetime` 7200 default, `preferred-lifetime` 0.625 x
   valid when unset, `calculate-tee-times` true with `t1-percent` 0.5
   and `t2-percent` 0.8 of the IA's shortest PREFERRED lifetime, T1
