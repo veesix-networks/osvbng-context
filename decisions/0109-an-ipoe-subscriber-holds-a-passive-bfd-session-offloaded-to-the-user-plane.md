@@ -286,3 +286,48 @@ BNG. The operator docs say so.
 
 That closes "a real gateway's firmware" in the list above; the rest
 of it stands.
+
+## Amendment (2026-12-14, osvbng #655): the ledger's open rows
+
+The ten rows research/ipoe-subscriber-bfd.md left open are closed, each
+with its test. Two of them needed a decision.
+
+16. **A circuit with no subnet keeps BFD** (BFD-56; decided by Brandon
+    on 2026-12-14, the question tool). rfc5881 section 6 says that on
+    a multiaccess network Control packets MUST carry source and
+    destination addresses that are part of the subnet. Under
+    CONNECTED_SUBNET that holds by construction: the address a session
+    is answered from is the circuit's address inside the pool's
+    prefix, the lease's own subnet. Under UNNUMBERED_PTP the
+    subscriber holds a /32 and its router is the circuit's address
+    outside it, and a relayed lease can name one of our addresses as
+    its router outside the mask its server gave: the circuit has no
+    subnet for the two addresses to be part of. Such a session keeps
+    its BFD session, between the leased address and the router its
+    DHCP reply named. What the rule is for still holds: the packets
+    travel the one hop (TTL 255 sent and required), and the source is
+    the session's own by the IPoE source and MAC check. The
+    alternative was to admit those sessions without BFD, which keeps
+    the letter and leaves every unnumbered access without the feature.
+
+17. **A session put back after a dataplane restart starts with Diag
+    4** (BFD-47; rfc5880 6.8.15). bng_ipoe 1.11 takes
+    `bfd_forwarding_reset` on the session add, read only by the add
+    that makes the BFD session. The VPP driver sets it for a session
+    the agent's restore of its mirror puts back into a dataplane that
+    came holding no session, which is a new VPP life and nothing else;
+    a dataplane an agent restart finds running holds its sessions and
+    nothing is added. The gateway, if it is still Up, is answered Down
+    with Diag 4, the diagnostic rides Init and is cleared at Up, and
+    the member reports the session Down with it. An activation of the
+    session's group before the gateway is heard drops the diagnostic:
+    the session is then the group's, resumed from a member whose
+    forwarding state was not lost (point 4). Nothing crosses the SCi
+    for it: which sessions follow a reset is known where the reset
+    happened.
+
+Proven with them: the session through a control plane outage shorter
+than the user plane's CP fault window (tests/59 "The Session Runs On
+While The Control Plane Is Away"), and the dataplane restart (tests/59
+"A Dataplane Restart Is A Down With Diag 4 And A Recovery"). That
+closes the rest of "Not proven" in the first amendment.
