@@ -208,3 +208,46 @@ Alternatives considered: the per-address filter (rejected, rfc5072
 sec 5); the FIB source lookup of point 3 (rejected for a session
 already found, recorded above); a separate IPv6 session entry per
 PPPoE session (two entries to keep in step for one link).
+
+## Amendment (Brandon, 2026-12-14, osvbng #661): a session's DHCPv6 is the control plane's whatever its destination
+
+Problem: bng_ipoe took DHCPv6 only from ip6-local, so a session's
+datagram to port 547 at an upstream server's address was routed to
+it. A client that an rfc8415 server had sent the Server Unicast option
+renewed past the relay, the server answered, and the control plane
+ended the session at the expiry of a lease its client had renewed
+(tests/14, research/dhcpv6-ipoe.md "A client that unicasts to the
+server behind the relay"). bng_pppoe (the amendment above, point 4)
+and bng_l2tp already take every such datagram.
+
+1. **The rule.** In bng-ipoe-input6 a packet that resolved to a
+   session with its MAC, whose next header is UDP with destination
+   port 547 straight behind the IPv6 header, goes to bng_punt's dhcp6
+   node whatever its destination: not forwarded, not policed, not
+   counted as the session's traffic, counted `dhcp_punt`. Extension
+   headers are not walked, as in point 4 above. Without bng_punt the
+   packet keeps the path it had.
+2. **What the control plane does with it.** Nothing new: a unicast
+   client message is dropped and counted under every mode (rfc9915
+   16; DH6-222, DH6-223). The relay does not forward it to the server
+   it names. Brandon chose this over relaying it as DHCPv4's DH4-46
+   does: rfc9915 retires the client behaviour and has the client fall
+   back to a multicast Rebind, which is relayed.
+3. **The proxy does not send the option.** `ProxyRewrite` removes an
+   upstream's Server Unicast option (rfc9915 21.12: "The server MUST
+   NOT send this option"); under RELAY the upstream's message is
+   relayed whole (19.2).
+
+Consequences: a subscriber cannot reach any DHCPv6 server past the
+BNG on port 547, on IPoE as already on PPPoE and L2TP; a unicast
+Renew is unanswered until the client's T2, and a unicast Release is
+lost, so that session stays until its lease expires. No API change in
+bng_ipoe. The forward path gains one compare for a packet that is not
+UDP and two for one that is, measured in bng_ipoe's PERF.md. Ledger:
+DH6-473.
+
+Alternatives considered: relaying the unicast message (point 2);
+leaving the routing and documenting the server's configuration
+(rejected, the session is lost for any client that unicasts, since a
+current Kea answers a unicast Renew whether or not it sent the
+option).

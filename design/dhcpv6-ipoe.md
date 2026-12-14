@@ -1007,7 +1007,8 @@ In this order, each step counted when it drops:
 2. **Validation (16.x; DH6-32 to DH6-44, DH6-223).** `Validate` runs
    on the innermost message with the mode: a unicast client message
    is dropped (16; a relay "SHOULD NOT accept unicast messages from
-   clients", DH6-223); the identifiers per message type as SERVER
+   clients", DH6-223), one addressed to the upstream server included,
+   which the user plane hands over instead of routing (DH6-473); the identifiers per message type as SERVER
    checks them, except that under RELAY a Server Identifier that is
    not ours is forwarded, not dropped (19.1.1: a relay forwards "a
    recognized message type for which it is not the intended target";
@@ -1763,11 +1764,12 @@ reason, and a Reconfigure row is deferred with ADR 0040 point 5.
 | DH6-130 | the reply unicast to the source, through the arrival circuit | `TestBuildAndDatagramRoundTrip`, `TestDhcpv6SessionComesUpUnified` |
 | DH6-150 | no authentication | recorded |
 | DH6-152, DH6-155, DH6-168 | the client's T1, T2 and lifetimes ignored | `TestParseReadsTheClientMessage` |
-| DH6-159, DH6-160, DH6-161, DH6-163 | the Relay Message, Server Unicast and vendor options; the Status Code's text | `TestParseReadsTheClientMessage`, `TestBuildAndDatagramRoundTrip`; #204 for the Relay Message |
+| DH6-159, DH6-160, DH6-161, DH6-163 | the Relay Message, Server Unicast and vendor options; the Status Code's text; `ProxyRewrite` removes an upstream's Server Unicast option | `TestParseReadsTheClientMessage`, `TestBuildAndDatagramRoundTrip`, `TestProxyRewriteRemovesTheServerUnicastOption`; #204 for the Relay Message |
 | DH6-170 | the Information Refresh Time | `TestInformationRequest` |
 | DH6-171, DH6-172 | SOL_MAX_RT and INF_MAX_RT not sent | recorded |
 | DH6-180, DH6-181 | client-only DNS rule; Prefix Exclude not implemented | n/a, the note |
 | DH6-222 | a unicast client message dropped and counted | `TestValidationDrops`; tests/15 "A Unicast Solicit Is Dropped" |
+| DH6-473 | a session's datagram to UDP 547 handed to the control plane whatever its destination (bng_ipoe's `bng_ipoe_is_dhcp6` in bng-ipoe-input6, counted `dhcp_punt`; bng_pppoe's and bng_l2tp's in-band rule), dropped there by `validate` | tests/14 "A Relayed Client Sent The Server Unicast Option Is Unanswered By Unicast And Rebinds Through The Relay"; `TestRelay6ValidatesByMode` |
 | DH6-223, DH6-224 | the relay's rules | #204 |
 | DH6-198 to DH6-203 | one IA_NA and one IA_PD per key with configurable counts refused by the model | n/a, ADR 0040 point 7 (one prefix per session, the model TR-459 draws; the limit is the model) |
 | DH6-204, DH6-205 | the PD arm's lifetimes updated at every Reply, expired on the valid lifetime, released on the Release | `TestIpv6PoolAllocatesAndRestores`, `TestExpiredArmsNarrowOrEnd`, `TestReleaseAndDecline` |
