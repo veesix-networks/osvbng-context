@@ -85,10 +85,32 @@ a host solicits again until it hears an RA.
 - **A solicitation from the unspecified address:** answered, never a
   session's start.
 
+## A switchover (osvbng #659)
+
+Rule 10's exit test, added 2026-12-14: tests/03-srg-switchover "A
+Session A Router Solicitation Started Keeps Its RA Link And Its Probe
+Across A Switchover Both Ways". The session, its RA link and its probe
+are on both members and only the active one probes (TR-459 R-108). The
+group moves to up2 and back while the subscriber answers: the member
+that takes over probes with no miss counted, the one that stood down
+sends no more, the session outlives three intervals where two misses
+end it, the subscriber's solicitation is answered with its own prefix
+by each member in turn and its upstream is counted there. The
+subscriber heard 11 probes across both moves, all from the group's
+link-local and virtual MAC, never more than 5.04 s apart at an
+interval of 5 s. Then it fell silent and the probe ended the session
+on both members. A member that is backup lets its interval pass
+unsent, so the first probe after a move can be one interval late; the
+case allows two intervals and the move.
+
+Found by the case's own teardown, which deleted the circuit: a circuit
+deleted under a live session left the session established in the
+control plane and its RA link in bng_srg on a deleted interface. ADR
+0110 is the decision and the fix; tests/03 "A Circuit Removed By A
+Commit Takes Its Session With It On Both Members" is its case.
+
 ## Not covered here
 
-- A switchover while such a session is up: the probe runs on the
-  active member only, by the gate every RA state has; no lab case.
 - Scale: the probes of 100,000 sessions, and a storm of solicitations
   from new MACs against the policer and the pool.
 - Per-subscriber punt limits (ADR 0099 point 9).
