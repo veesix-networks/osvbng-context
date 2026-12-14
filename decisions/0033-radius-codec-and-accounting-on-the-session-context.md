@@ -316,3 +316,47 @@ has no association sends the Stop at once from what the core holds
 with the ending's own cause (`stops-from-baseline-no-report`), one
 ending while it is associated but silent at the 10 s bound.
 tests/30-radius-failover is the proof (RAD-81 to RAD-87).
+
+## Amendment (2026-12-14, osvbng #664): the Stop at once is for a session the server dropped
+
+Problem: point 5 has a Lost Service ending send its Stop at once from
+the baseline, for the reason it gives: "the UP that lost state sends
+no report". The code keyed that on the terminate cause. Frontends end
+live sessions with Lost Service too (an LNS closing a call or a
+tunnel, an upstream DHCP lease ending, an address stage failing), and
+there the member still holds the session and reports its last
+counters about a millisecond later, which sent the Stop again "with
+the newer counters". On tests/55-scale-mlx5's LAC wave with RADIUS,
+186 of 50,000 sessions drew two Accounting-Request Stops, the first
+with no packets and the second with the session's own (a capture of
+the accounting packets, 2026-12-14), where rfc2866 5.1 has one Stop a
+session.
+
+1. **The Stop goes at once only where no final report can come**: the
+   ending has no member to wait for, the member has no association,
+   or the server itself dropped the entity (the drops queue of
+   `OnSessionsDropped`: a UP's fault window or state loss). That is
+   point 5's reason, read as written.
+2. **Every other ending waits for the final report, whatever its
+   cause**, bounded by the same 10 s, and sends one Stop with the
+   member's last counters. A Lost Service ending of a session its
+   member still holds is one of them.
+3. **Neither the cause nor the store decides it.** The cause says why
+   the session ended, not whether its member can report; and a
+   frontend may withdraw its entity before the routine runs (the LNS
+   frontend does), so the entity's absence does not say the UP lost
+   it.
+
+Consequences: a session ended with Lost Service by a frontend has its
+Stop up to 10 s later when its member never reports, counted
+`stops-from-baseline-bound-passed` as any silent member's is, where it
+was immediate. A session withdrawn at a restore because the desired
+state lacks its entity waits the same bound. The LAC wave logs 50,000
+Stops for 50,000 Starts.
+
+Alternatives considered: keeping the Stop at once and dropping the
+one the final report sends (the server would hold a Stop without the
+session's last counters, against R-101); comparing the two Stops as
+encoded in the RADIUS provider (they are not the same record: the
+second carries the counters).
+

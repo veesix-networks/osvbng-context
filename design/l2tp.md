@@ -3431,7 +3431,10 @@ rfc3145 AVP when the CDN carries one (the table above). Without one
 it is read from the Result Code: 1 and 7 are LOST_CARRIER, 3 is
 ADMIN_RESET, every other code and every StopCCN or cleared tunnel is
 LOST_SERVICE. The code and any Error Message are logged with the
-ended session.
+ended session. Its accounting Stop waits for the member's final
+report like any other ending's (ADR 0033's amendment of 2026-12-14):
+the member still holds the session's counters when the far end ends
+it.
 
 As built (vbng #560): the rfc3145 AVP is not read yet (vbng #563),
 so the cause is the Result Code's. "Every other code" includes the
