@@ -733,7 +733,9 @@ the VPP driver with:
   with no plugin call: `punted`, `queue_drops` (the oldest shed from a
   full queue), `queue_depth`, `queue_capacity`, `queue_high_water`
   (what `punt-queue` is sized from), `translate_failed`,
-  `backup_drops`, `injected`, `inject_drops`, `events_forwarded`,
+  `backup_drops`, `injected`, `inject_drops`, `inject_held` (frames
+  held for an L2TP tunnel or session not applied yet, ADR 0087's
+  amendment of 2026-12-14), `events_forwarded`,
   `events_unknown`. bng_punt's rows in `errors` say what reached the
   ring; this says what left it. tests/19 asserts `queue_drops` is 0.
 

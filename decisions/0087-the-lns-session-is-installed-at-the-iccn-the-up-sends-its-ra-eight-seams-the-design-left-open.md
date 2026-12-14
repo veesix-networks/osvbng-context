@@ -356,3 +356,46 @@ group and an MTU only).
    refused by the driver and never heard an RA: tests/46 "A Session
    Addressed By DHCPv6 Alone Outlives Its Release And Is Bound Again"
    fails on main at its first advertisement for that reason.
+
+## Amendment (Brandon, 2026-12-14, osvbng #666): the user plane holds a frame for an entity it has not applied yet
+
+Problem: point 1 applies the L2tpSession at the ICCN "and only then is
+PPP possible", and the component opens the link straight after the
+apply. The entity travels on the SCi and waits in the member's apply
+queue; the link's first Configure-Request travels on the CPRi and
+arrived first, every time. The driver refused it by name (159 inject
+drops for 200 calls), so every LNS call waited PPP's Restart timer,
+three seconds (rfc1661 4.6), before its link could open, and a wave
+of calls from BNG Blaster's LACs came up at about 150 a second
+whatever its size, bounded by that wait alone (tests/55-scale-mlx5's
+LNS wave; a capture has the LNS's first visible Configure-Request as
+id 2, 3.000 s after the lost one). A tunnel's SCCRP lost the same
+race and cost the LAC its one second retransmission of the SCCRQ.
+
+1. **The driver holds the frame.** A CpFrame addressed to an L2TP
+   tunnel or session entity the driver has not been handed is kept
+   for that entity and sent, in the order it arrived, when the
+   entity's apply returns. Brandon chose this over the control plane
+   queueing the frame behind the apply's acknowledgement: the fact
+   "held or not" is the driver's, and the server's apply queue is the
+   path of every wave.
+2. **Bounded three ways.** Two seconds (under the Restart timer, so a
+   held frame leaves before its sender repeats it), four frames an
+   entity, and the punt queue's depth in all. A frame past a bound is
+   dropped and counted as the inject drop it was before.
+3. **Any user plane owes the same.** The contract's rule is that a
+   frame for an entity in a batch the UP has not applied yet is not
+   lost to the order of the two streams; a driver for another
+   dataplane holds it the same way.
+4. **Counted.** `inject_held` on the `punt` show beside
+   `inject_drops`.
+
+Not changed: a PPP frame that arrives from the LAC before the session
+is in the dataplane is still dropped there ("data dropped, no
+session"), as the alternative rejected below has it. A peer that
+sends its first Configure-Request with its ICCN repeats it on its own
+Restart timer; one that answers ours does not wait.
+
+Consequences: an LNS call's link opens when the session is applied,
+not a Restart timer later.
+
