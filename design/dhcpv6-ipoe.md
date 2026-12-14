@@ -1330,6 +1330,7 @@ cases blaster cannot.
 | A Framed-IPv6-Address From The Local User Is Counted And Kea's Kept | ADR 0040 point 7: a LOCAL user with `ipv6-address` on its own circuit, so the count is deterministic (a RADIUS attribute rides the dual-stack session's one admission, whichever family triggers it) |
 | Switchover To up2 Keeps Every Relayed And Proxied Session And Renewals Follow | ADR 0040 point 8, rule 10: sessions-flapped 0, a Relay-reply arrives through up2 |
 | Switchover Back To up1 | the same |
+| A Relay-Reply To A Forward Sent Before A Switchover Is Delivered Through The New Active Member | rule 10, "Restore and failover" (osvbng #657): both servers paused, a relayed client's Solicit forwarded through up1 and held, the group moved to up2 and the core's best path with it, the servers resumed: the Advertise is punted through up2 alone and the client, which sends once, hears it; the session's Renew held the same way across the move back to up1 |
 | The CP Restarted Mid-Lease Serves The Next Proxied IPv6 Renewal From The Record | the upstream arm restored |
 | With kea1 Paused A New IPv6 Session Comes Up Through kea2 And NoPrefixAvail Is Relayed Inside The IA | DH6-135 (the list), DH6-129 at the upstream: kea2 has no pd-pool, so its Advertise carries NoPrefixAvail inside the IA_PD beside the IA_NA's address, relayed unchanged under kea2's DUID; the Request for the address alone installs the session; kea1's silence is counted |
 | An IPv6 Release Reaches Kea And The Arms End | DH6-121, 18.3.7: Kea logs the RELEASE, its Reply is relayed, the v6-only scripted session ends |
@@ -1382,7 +1383,12 @@ untouched (DH6-231, DH6-233).
   Relay-replies follow the gateway's advertisement (ADR 0038), the
   subscriber's renewals the announce (ADR 0037, ADR 0041 point 6); a
   backup punts nothing from the access side and receives nothing from
-  the core.
+  the core once the core's best path has moved. Until it has (the
+  group's state moves first; tests/14's held-reply case saw 180 ms on
+  its first run, 2026-12-14), a Relay-reply still arrives at the member
+  that stood down, which punts it, and the CP delivers it through the
+  active member: the record names no member, so the client is answered
+  either way.
 - What survives CP failover: the lease with its upstream arm per IPv6
   lease (the journal); a transaction in flight does not (Redis) and
   costs one retransmission.
