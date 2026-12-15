@@ -2,7 +2,7 @@
 
 - Issue: osvbng #675
 - Date: 2026-12-15
-- Status: built in part, 2026-12-15 (osvbng #675): the rows marked done; AGG-14, AGG-15 and AGG-17 are open, see design/port-aggregation.md "As built"
+- Status: built in part, 2026-12-15 (osvbng #675): the rows marked done; AGG-14 and AGG-15 are open, see design/port-aggregation.md "As built"
 - Ledger prefix: AGG
 
 ## Question
@@ -123,7 +123,7 @@ them.
 | AGG-14 | The L2 gateway works on an aggregated port: its `device-input` feature runs for frames of the bond | VPP bonding node.c (a feature on the bond's own arc never runs); bng_l2gw.c 33 to 36 | open | - |
 | AGG-15 | The QoS owner rule names a worker that serves the port: on an aggregated port, a worker that polls a member's queue | bng_qos.c `bng_qos_owner`, `serves_port` (reads the port's own receive queues, of which a bond has none); ADR 0060 point 3 | open | - |
 | AGG-16 | The cost of the bond's receive and transmit nodes is measured on the terminated IPoE and PPPoE paths, release build, and recorded; a path that does not cross a bond pays nothing | CLAUDE.md rule 4; vpp-dataplane-performance.md | done | osvbng-vpp #59: plugins/bng_l2gw/docs/PERF.md "A line on a bond" (bond-input 10.4 clocks a packet, the bond's transmit node 10.4; every row that crosses no bond unchanged) |
-| AGG-17 | Group behavior is unchanged: a switchover in both directions with the port aggregated on both members, and a member whose aggregate falls below its minimum loses the group as a port whose link fell | CLAUDE.md rule 10; ADR 0021 | open | - |
+| AGG-17 | Group behavior is unchanged: a switchover in both directions with the port aggregated on both members, and a member whose aggregate falls below its minimum loses the group as a port whose link fell | CLAUDE.md rule 10; ADR 0021 | done | tests/63 "Switchover To up2 Moves The Subscribers Within A Second", "Switchover Back To up1 Moves The Subscribers Within A Second", "Below Its Minimum The Active's Port Hands The Group To The Other Member Both Ways" |
 | AGG-18 | An agent restart adopts the bond and its members as they are and flaps nothing; LACP stays up through it, since VPP runs it | ADR 0022; ports.go (an adopted port keeps its state) | done | `TestAggregateAdoptedAsItIs`; tests/61 "An Agent Restart Adopts The Aggregates And Flaps Nothing" |
 | AGG-19 | LACP is proven against a partner that is not VPP, on real NIC ports as well as in containers | CLAUDE.md "verify against reality"; ADR 0053 | done | tests/61-port-aggregation in containers; tests/62-hw-lag on real NICs: two Intel X520 ports under DPDK on vfio-pci against the Linux kernel's 802.3ad bond on an X710, "Both Links Agree LACP With The Peer Node's Kernel Bond", "A Carrier Lost On One Link Takes Its Member Out And The Port Stays Up" |
 

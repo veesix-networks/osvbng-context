@@ -139,7 +139,7 @@ DataplanePort; the impact classifier classes a change of `lag-type`,
 | AGG-14 | bng_l2gw | suite: a wholesale circuit on an aggregated port forwards both ways |
 | AGG-15 | bng_qos | unit in the perf rig: the owner is a worker of a member's queue; suite 32's shaper case on an aggregated port |
 | AGG-16 | perf rig | PERF.md rows |
-| AGG-17 | derived link into the group | suite: switchover both ways on a two-member group with both ports aggregated |
+| AGG-17 | derived link into the group | tests/63-lag-switchover: the operator's switchover both ways, and the control plane's promotion both ways when the active's port falls below min-links |
 | AGG-18 | adoption | suite: agent restart, LACP and sessions untouched |
 | AGG-19 | the Linux bond as partner | the container suite and the hardware leg |
 
@@ -194,9 +194,6 @@ Open, with what stands in for it today:
   where a line on a bond switches frames both ways; no lab case yet.
 - AGG-15 (the QoS owner on an aggregate): the change is in, its rows
   are unchanged, and nothing asserts the owner it picks.
-- AGG-17 (a switchover with both members' ports aggregated): tests/61
-  has one user plane, whose group withdraws its pool below min-links;
-  the two-member case is not built.
 
 ## The hardware leg (2026-12-15)
 
@@ -224,3 +221,15 @@ not ours at every epoch; a member is now known for what it is.
 
 Not proven: a ConnectX pair (one cable in the lab), a vendor switch
 as the partner, and the i40e family as the DPDK end.
+
+## The group on aggregated ports (2026-12-15)
+
+tests/63-lag-switchover closes AGG-17. It is tests/03's two user
+planes, core and subscribers with every port two links: the access
+switch holds a kernel bond toward each user plane, bridged with the
+subscribers, and the core router one toward each. The control plane's
+configuration is tests/03's file unchanged, which is the point: a
+group reads an aggregated port's derived link as any port's. Measured
+on the lab node, an operator's switchover lost at most two packets of
+a 10 pps flow in either direction. Nothing in the product changed for
+it.
