@@ -190,8 +190,6 @@ stays up.
 
 Open, with what stands in for it today:
 
-- AGG-8 (a member that has not agreed carries nothing): VPP's own
-  behavior, not asserted by a case.
 - AGG-14 (the L2 gateway on an aggregate): proven in the perf rig,
   where a line on a bond switches frames both ways; no lab case yet.
 - AGG-15 (the QoS owner on an aggregate): the change is in, its rows
@@ -199,7 +197,30 @@ Open, with what stands in for it today:
 - AGG-17 (a switchover with both members' ports aggregated): tests/61
   has one user plane, whose group withdraws its pool below min-links;
   the two-member case is not built.
-- AGG-19 (real NICs): the hardware leg on the 10G pair is not run. A
-  port on vfio-pci is proven only under the Helm charts and in a
-  guest, so the leg needs one of those two shapes.
 
+## The hardware leg (2026-12-15)
+
+tests/62-hw-lag closes AGG-8 and AGG-19. The box is deploy/box's
+compose project with `nic-vfio.yml`, new with it: both physical
+functions of the lab's X520 on vfio-pci, bound by the packages' own
+script, are the two links of one port, and the UP that takes them is
+unprivileged. That is also the first proof of a vfio-pci port under
+Compose. The far end is the peer node's two X710 ports under the
+kernel's 802.3ad bond (tests/lib/peer.sh `bond`).
+
+Proven there and nowhere else: LACP PDUs through a NIC under DPDK in
+both directions; a carrier that falls taking its member out at once;
+a far port that leaves the peer's bond with its link up, which only
+LACP can tell, taken out with no frame of the aggregate's leaving by
+it afterwards; an agent restart across which the peer's kernel counts
+no churn.
+
+Learned: an X710 keeps its link up when set down unless its
+`link-down-on-close` flag is on, so the first by-hand pull of a far
+link was found by LACP and not by the carrier; the suite sets the
+flag for the carrier case and uses the bond's membership for the LACP
+one. Adoption's sweep warned of each member as an interface that was
+not ours at every epoch; a member is now known for what it is.
+
+Not proven: a ConnectX pair (one cable in the lab), a vendor switch
+as the partner, and the i40e family as the DPDK end.
