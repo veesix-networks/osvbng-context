@@ -2,7 +2,7 @@
 
 - Issue: osvbng #675
 - Date: 2026-12-15
-- Status: built in part, 2026-12-15 (osvbng #675): the rows marked done; AGG-8, AGG-14, AGG-15, AGG-17 and AGG-19 are open, see design/port-aggregation.md "As built"
+- Status: built in part, 2026-12-15 (osvbng #675): the rows marked done; AGG-14, AGG-15 and AGG-17 are open, see design/port-aggregation.md "As built"
 - Ledger prefix: AGG
 
 ## Question
@@ -114,7 +114,7 @@ them.
 | AGG-5 | What an operator chooses is set in the configuration, on the port: the aggregation type, the LACP rate and activity, the transmit hash, the minimum number of members; none is hardcoded | CLAUDE.md rule 8a, rule 9 question 4; openconfig-if-aggregate `lag-type`, `min-links`; openconfig-lacp `interval`, `lacp-mode` | done | `TestPortAggregationRenderedAndClassed`, `TestAggregatePortEntity` |
 | AGG-6 | A setting VPP fixes at the bond's creation (type, hash) is a launch setting: a change is staged and takes effect at the next dataplane start, reported pending until then, never a delete and re-create under live circuits | VPP bond.api (no set message); ADR 0048; rule 12 | done | `TestPortAggregationRenderedAndClassed` (the class), `TestAggregatePortEntity` (held, pending, nothing programmed); tests/61 "A Change Of The Hash Waits For A Dataplane Restart And Keeps The Bond's MAC" |
 | AGG-7 | A member lost leaves the port up and its sessions untouched; the port's link is down when fewer members than the configured minimum are active, and that is the link a resilience group tracks | VPP bonding cli.c 28 to 39; TR-459 4.4.7, R-35, R-117 (ADR 0038 point 9); openconfig-if-aggregate `min-links` | done | `TestAggregateLinkIsTheMembersAgainstMinLinks`; tests/61 "A Member Lost Leaves The Port Up And The Subscriber Online", "Below Min-Links The Port's Link Is Down And Its Group Withdraws" |
-| AGG-8 | With LACP a member that has not agreed with the partner carries no traffic in either direction | VPP lacp mux_machine.c; bonding node.c 124 to 168 | open | - |
+| AGG-8 | With LACP a member that has not agreed with the partner carries no traffic in either direction | VPP lacp mux_machine.c; bonding node.c 124 to 168 | done | tests/62-hw-lag "A Far End That Stops Speaking LACP On A Live Link Is Taken Out By LACP Alone" (the link up, the member out of the aggregate, no frame of the aggregate's leaving by it) |
 | AGG-9 | The port's MTU sizes every member's device, and a member that cannot take it refuses the port | VPP bonding has no frame size handler; ADR 0052 point 4; DPP-16 | done | `TestAggregatePortEntity` (every member sized, a member's refusal the port's); tests/61 "A Subscriber Comes Online Over The Aggregated Access Port" (both kernel interfaces at 1508, a full-size packet both ways) |
 | AGG-10 | A resilience group's virtual MAC on an aggregated port is accepted on every member, and a member that refuses it refuses the group as a single port does | VPP bonding device.c 117 to 150, cli.c 343 to 365; ADR 0036; client_srg.go `errVmacRefused` | done | tests/61 "A Subscriber Comes Online Over The Aggregated Access Port" (the group's virtual MAC answers the subscriber over the bond) |
 | AGG-11 | The port's state shows each member's link, whether it is in the aggregate, and the partner's system id and key; a member is named there by its position in the binding, not by a device | rule 5; VPP lacp.api `sw_interface_lacp_details`; openconfig-lacp member state | done | `TestAggregateLinkIsTheMembersAgainstMinLinks`, `TestUserPlaneStateFromTheServer`; tests/61 "Both Members Of Each Port Agree LACP With The Kernel's Bond" |
@@ -125,7 +125,7 @@ them.
 | AGG-16 | The cost of the bond's receive and transmit nodes is measured on the terminated IPoE and PPPoE paths, release build, and recorded; a path that does not cross a bond pays nothing | CLAUDE.md rule 4; vpp-dataplane-performance.md | done | osvbng-vpp #59: plugins/bng_l2gw/docs/PERF.md "A line on a bond" (bond-input 10.4 clocks a packet, the bond's transmit node 10.4; every row that crosses no bond unchanged) |
 | AGG-17 | Group behavior is unchanged: a switchover in both directions with the port aggregated on both members, and a member whose aggregate falls below its minimum loses the group as a port whose link fell | CLAUDE.md rule 10; ADR 0021 | open | - |
 | AGG-18 | An agent restart adopts the bond and its members as they are and flaps nothing; LACP stays up through it, since VPP runs it | ADR 0022; ports.go (an adopted port keeps its state) | done | `TestAggregateAdoptedAsItIs`; tests/61 "An Agent Restart Adopts The Aggregates And Flaps Nothing" |
-| AGG-19 | LACP is proven against a partner that is not VPP, on real NIC ports as well as in containers | CLAUDE.md "verify against reality"; ADR 0053 | open | - |
+| AGG-19 | LACP is proven against a partner that is not VPP, on real NIC ports as well as in containers | CLAUDE.md "verify against reality"; ADR 0053 | done | tests/61-port-aggregation in containers; tests/62-hw-lag on real NICs: two Intel X520 ports under DPDK on vfio-pci against the Linux kernel's 802.3ad bond on an X710, "Both Links Agree LACP With The Peer Node's Kernel Bond", "A Carrier Lost On One Link Takes Its Member Out And The Port Stays Up" |
 
 ## Options the spec leaves open, and the choice
 
