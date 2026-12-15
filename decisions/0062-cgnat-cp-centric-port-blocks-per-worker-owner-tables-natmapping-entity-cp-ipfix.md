@@ -587,3 +587,48 @@ flow with no learned source, so a stream-reset under running upstream
 flows could leave a restarted session's downstream flow aimed at the
 block it held before (tests/41's other failure, one run in ten). The
 suites' reset now stops the upstream flows across it.
+
+## Amendment (2026-12-15, osvbng #679 and #681): a static mapping's instance is never the outside one, and a static prefix is every address of it
+
+Found with a real BNG behind a standalone box (design/cgnat.md, the
+fourth section), a phone and a DHCP client online through both.
+
+1. **A static mapping in its pool's outside instance is refused at
+   commit.** A static mapping has no circuit, so the user plane runs
+   the inside translation on every routed interface of the mapping's
+   instance (point 13's reading 1). With the inside link and the
+   uplink in one instance the uplink is one of them: a reply arriving
+   there was taken for an inside packet with no mapping and dropped,
+   so the box translated outward and lost every flow, with nothing
+   said at commit. The inside is an instance of its own, and its way
+   out is leaked from the outside instance; a default route that is
+   static there is leaked when that instance's BGP family
+   redistributes STATIC.
+
+2. **`nat/static-prefixes`: an inside prefix whose every host address
+   is a static mapping of its pool** (Brandon, 2026-12-15, through
+   the question tool). A standalone box translates only an address
+   that has a mapping, and one entry an address does not reach past a
+   handful of hosts: five subscriber addresses of the BNG took five
+   entries and a sixth subscriber would have been dropped. The prefix
+   is expanded where the tree is read, so its addresses are static
+   mappings in every way: the same key, allocation, entity and
+   placement, and no dataplane change. An address with a
+   `static-mapping` of its own keeps it, pool and pin. Every host
+   address is mapped, which for a /31 and a /32 is every address;
+   nothing shorter than a /16.
+
+   The cost is stated and checked: each address holds a block from
+   the commit on, whether it sends or not, so a pool with fewer
+   blocks than the mappings drawn from it is refused with the count.
+   Allocation on the first packet of an unknown inside address, with
+   its punt, its rate limit and its idle release, was the
+   alternative and waits for someone who must oversubscribe a
+   standalone box.
+
+3. **A pool the upstream routes statically names no resilience
+   group.** The group is what advertises the outside prefixes and so
+   what needs BGP in the outside instance; a pool without one needs
+   none. Documented, not changed: the first configuration of the
+   exercise named a group it had no use for and read the refusal as
+   a gap.
