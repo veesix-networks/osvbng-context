@@ -161,5 +161,14 @@ device sized.
 
 - Whether BNG Blaster's own LAG support holds up as the subscriber
   side on two links; if it does, the switch container goes.
-- linux-cp's pair on a bond interface, expected to work and proven by
-  AGG-13's case before anything else is built on it.
+
+## Tried before building (2026-12-15)
+
+On a lab node, the user plane image's VPP with af_packet, lacp and
+linux-cp alone, two veth links to a Linux `802.3ad` bond with fast
+rate: both members reached collecting and distributing within
+seconds, the kernel named the bond's custom MAC as its partner, a
+ping crossed, `lcp create` made the pair on the bond, and with one
+far end set down VPP had one active member four seconds later and
+the ping still crossed. Changing a member's MAC to the bond's also
+wrote it to the kernel interface, as an af_packet port's MAC is.
