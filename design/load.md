@@ -221,10 +221,28 @@ the workers' cores are idle in every run; taken offline altogether
 zero loss against 10.1 with them idle, and 12.6 against 12.3 within
 half a percent: 2 to 6 percent, inside the spread between runs.
 
-An installed host isolates its CPUs on the kernel command line and
-is not a lab node; whether `isolcpus=` alone keeps this work off a
-worker's CPU there is not measured here, and on a 6.12 kernel the
-timer hand-over above gives reason to doubt it.
+An installed host isolates its CPUs on the kernel command line, and
+`isolcpus=` alone does not keep this work off a worker's CPU.
+Measured on the same node, rebooted for it (2026-12-15):
+
+- `isolcpus=1-13`, nothing of osvbng running, one program spinning on
+  CPU 5: held off 4.0 ms every 61.4 seconds and about 0.85 ms every
+  10.24 seconds. The trace of that CPU names the same kernel work as
+  above, run by its own bound worker: `gc_worker` of connection
+  tracking, `output_poll_execute`, `disk_events_workfn`, `free_ipc`.
+- `isolcpus=1-13 nohz_full=1-13 rcu_nocbs=1-13`: programs spinning on
+  CPUs 2, 3, 5 and 9 for 140 seconds, no gap, the worst 0.36 ms.
+- That boot, the suite's box and configuration, no `node.sh`: five
+  minutes at 10 Gb/s each way lost nothing, twice. Traced for 200
+  seconds, the eight workers' CPUs gave 0.19 ms in total to anything
+  that was not VPP.
+
+`osvbng install` therefore writes all three (ADR 0098's amendment).
+The probes' latency in both runs averaged 6 to 7 microseconds with a
+maximum of 4.1 to 4.4 ms while the box's CPUs were clean; the
+generator's node was not isolated and is the suspect, not proven.
+The lab nodes keep their own command line, so the suite keeps
+`node.sh`.
 
 **Figures** are in osvbng docs/hardware/throughput.md, written from
 the result files: with eight workers the box held all the generator

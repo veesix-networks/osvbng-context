@@ -230,3 +230,23 @@ rounds, after the research note).
 - **cosign or Sigstore keyless:** a signing binary in the release job,
   or a trust root and network access on the box, for what one Ed25519
   verify in the standard library does.
+
+
+## Amendment (2026-12-15): the installer writes nohz_full and rcu_nocbs with isolcpus
+
+Point 9's host preparation isolated the user plane's CPUs with
+`isolcpus=` alone. That keeps the scheduler's tasks off them and not
+the kernel's own periodic work: a polling worker never idles, the
+timers of the idle CPUs expire on its CPU and their work runs there
+for milliseconds at a time, longer than a receive queue lasts, so the
+NIC misses frames (design/load.md, measured on a lab node booted each
+way). `osvbng install` writes `isolcpus=`, `nohz_full=` and
+`rcu_nocbs=` with the same list. A kernel built without
+`CONFIG_NO_HZ_FULL` ignores the second with a warning and is no worse
+off than before.
+
+Not taken: banning the CPUs in irqbalance, `kernel.numa_balancing=0`
+and turning transparent hugepages off, as other dataplane installers
+do. None of them was measured to cost a frame here, and each is one
+more thing the installer changes on a host; they wait for a
+measurement that asks for them.
