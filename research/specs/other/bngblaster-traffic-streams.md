@@ -1,0 +1,1320 @@
+# BNG Blaster 1.3 documentation, Traffic Streams
+
+Text of https://rtbrick.github.io/bngblaster/streams.html as fetched 2026-12-15.
+
+Traffic Streams - BNG Blaster 1.3 documentation
+
+            BNG Blaster
+
+                1.3.X
+
+Installation
+
+Quickstart Guide
+
+Interfaces
+
+Access Protocols
+
+Routing Protocols
+
+Traffic Streams
+Understanding Flows
+
+Configuration
+
+Stream Configuration File
+
+RAW Streams
+
+Session to Session Streams
+
+TCP RAW Streams
+
+Stream Iterators
+Source and Destination Ports
+
+Stream Commands
+
+Start/Stop Traffic
+
+Fragmentation
+
+BNG Blaster Traffic
+Unicast Session Traffic
+
+Multicast Traffic
+
+BNG Blaster Magic Sequence
+
+Flow Identifier
+
+Flow Sequence Number
+
+Nanosecond Send Timestamps
+
+ICMP
+
+HTTP Emulation
+
+NAT / CGNAT
+
+Reports
+
+Configuration
+
+API/CLI
+
+Controller and Web UI
+
+Performance Guide
+
+Troubleshooting
+
+Frequently Asked Questions
+
+          BNG Blaster
+
+      Traffic Streams
+
+             View page source
+
+Traffic Streams?
+
+The BNG Blaster can perform various forwarding verifications
+and QoS tests using traffic streams.
+
+Traffic streams can be either bounded or RAW. Bounded streams
+are associated with an access configuration that specifies the
+session parameters, such as protocols and encapsulations. Those
+streams are instantiated per session and get their addresses
+automatically from the sessions that they belong to.
+
+RAW streams are linked to network interfaces
+that provide the source addresses unless they are manually set.
+
+It is also possible to create traffic streams on network interfaces
+to or from destinations associated with certain emulated routing topologies. For instance,
+you can emulate an ISIS network, advertise BGP prefixes with next-hops in this
+emulated ISIS network, and then send traffic to or from one of those BGP prefixes.
+
+Understanding Flows?
+
+A flow represents a particular instance of a traffic stream where a stream
+can consist of one or more flows, depending on its configuration
+and the number of sessions it is associated with. For example:
+
+A unidirectional stream is represented by a single flow that sends or receives traffic from one end to another
+
+A bidirectional stream is represented by two flows that send and receive traffic in opposite directions
+
+A stream that is bound by sessions can be instantiated multiple times for each session and direction
+
+Each flow can be identified by its flow-id, which is a unique number automatically
+assigned by the BNG Blaster.
+
+You can use the stream-info flow-id <id> command to get detailed information about a specific flow,
+such as its configuration, statistics, and state. You can also use the stream-summary command to get a
+brief overview of all the flows that are currently active or configured.
+
+Configuration?
+
+Following a simple PPPoE example with streams.
+
+{
+    "interfaces": {
+        "network": {
+            "interface": "eth2",
+            "address": "10.0.0.1/24",
+            "gateway": "10.0.0.2",
+            "address-ipv6": "fc66:1337:7331::1/64",
+            "gateway-ipv6": "fc66:1337:7331::2"
+        },
+        "access": [
+        {
+            "interface": "eth1",
+            "outer-vlan-min": 1001,
+            "outer-vlan-max": 2000,
+            "inner-vlan-min": 7,
+            "inner-vlan-max": 7,
+            "type": "pppoe",
+            "stream-group-id": 1
+        },
+        {
+            "interface": "eth1",
+            "outer-vlan-min": 2001,
+            "outer-vlan-max": 4000,
+            "inner-vlan": 7,
+            "type": "pppoe",
+            "stream-group-id": 2
+        }
+    ]
+    },
+    "streams": [
+        {
+            "name": "BestEffort",
+            "stream-group-id": 1,
+            "type": "ipv4",
+            "direction": "both",
+            "pps": 1000
+        },
+        {
+            "name": "Voice",
+            "stream-group-id": 1,
+            "type": "ipv4",
+            "direction": "downstream",
+            "priority": 128,
+            "vlan-priority": 2,
+            "network-ipv4-address": "10.0.0.10",
+            "pps": 100
+        },
+        {
+            "name": "BestEffort",
+            "stream-group-id": 2,
+            "type": "ipv4",
+            "direction": "both",
+            "pps": 1
+        }
+    ]
+}
+
+{ "streams": {} }
+
+Attribute
+
+Description
+
+name
+
+Mandatory stream name.
+
+stream-group-id
+
+Stream group identifier.
+
+EVPN VPWS, E-LAN and L2VPN streams can be RAW streams or bound
+
+to sessions emulating the CE (see EVPN and BGP L2VPN).
+
+Default: 0 (raw) Range: 0 - 65535
+
+type
+
+Mandatory stream type (ipv4, ipv6, or ipv6pd).
+
+direction
+
+Stream direction (upstream, downstream, or both).
+
+RAW streams (stream-group-id 0) support downstream only.
+
+Default: both (session streams), downstream (RAW streams)
+
+autostart
+
+Enable stream autostart.
+
+Default: true
+
+count
+
+Number of instances of this stream
+
+(per session for session streams).
+
+Default: 1 Range: 1 - 65535
+
+source-port
+
+Overwrite the default source port.
+
+For bidirectional streams (direction both), this is applied
+
+as source port in upstream and destination port in downstream.
+
+Default: 65056 Range: 0 - 65535
+
+source-port-step
+
+Increment the source port for each instance of this stream.
+
+See chapter Stream Iterators for details.
+
+Default: 0 Range: 0 - 65535
+
+source-port-max
+
+Max source port before reset to source-port.
+
+Default: 65535 Range: 0 - 65535
+
+destination-port
+
+Overwrite the default destination port.
+
+For bidirectional streams (direction both), this is applied
+
+as destination port in upstream and source port in downstream.
+
+Default: 65056 Range: 0 - 65535
+
+destination-port-step
+
+Increment the destination port for each instance of this
+
+stream. See chapter Stream Iterators for details.
+
+Default: 0 Range: 0 - 65535
+
+destination-port-max
+
+Max destination port before reset to destination-port.
+
+Default: 65535 Range: 0 - 65535
+
+ipv4-df
+
+Set IPv4 DF bit.
+
+Default: true
+
+priority
+
+IPv4 TOS / IPv6 TC.
+
+For L2TP downstream traffic, the IPv4 TOS is applied
+
+to the outer IPv4 and inner IPv4 header.
+
+Default: 0 Range: 0 - 255
+
+vlan-priority
+
+VLAN priority.
+
+Default: 0 Range: 0 - 7
+
+inner-vlan-priority
+
+Inner VLAN priority.
+
+Default: vlan-priority Range: 0 - 7
+
+length
+
+Layer 3 (IP header + payload) traffic length.
+
+The maximum length also depends on the I/O mode.
+
+Default: 128 Range: 76 - 9000
+
+ttl
+
+TTL.
+
+Default: 64 Range: 0 - 255
+
+pps
+
+Stream traffic rate in packets per second.
+
+This value supports also float numbers like 0.1 or 2.5.
+
+In example 0.1 means one packet every 10 seconds.
+
+Default: 1.0 Range: 0.0001 - 1000000000
+
+bps
+
+Stream traffic rate in bits per second (layer 3).
+
+PPS has priority over bps where the second is only a helper
+
+to calculate the actual PPS based on given bps and length.
+
+The resulting rate in bps is the layer 3 rate because length
+
+is also the layer 3 length (IP header + payload).
+
+It is also supported to put the capital letters K (Kilo),
+
+M (Mega) or G (Giga) in front of bps for better readability.
+
+For example, "Gbps": 1
+
+which is equal to "bps": 1000000000.
+
+pps-upstream
+
+Optionally overwrite PPS in upstream to support bidirectional
+
+streams with different rates for upstream and downstream.
+
+bps-upstream
+
+Optionally overwrite bps in upstream to support bidirectional
+
+streams with different rates for upstream and downstream.
+
+The K, M and G prefixes are supported as well,
+
+for example, "Gbps-upstream": 1.
+
+setup-interval
+
+Set optional setup interval in seconds. If set, sent max 1
+
+packet per setup interval until stream becomes verified.
+
+After setup is done, the actual rate will be applied.
+
+For bidirectional streams (direction both), this requires both
+
+directions to be verified.
+
+Default: 0 (disabled) Range: 0 - 900
+
+a10nsp-interface
+
+Select the corresponding A10NSP interface for this stream.
+
+network-interface
+
+Select the corresponding network interface for this stream.
+
+destination-mac
+
+Overwrite destination MAC address (downstream only).
+
+network-ipv4-address
+
+Overwrite network interface IPv4 address.
+
+network-ipv6-address
+
+Overwrite network interface IPv6 address.
+
+destination-ipv4-address
+
+Overwrite the IPv4 destination address.
+
+Upstream streams to the address of another session are
+
+session to session streams (see Traffic Streams).
+
+destination-ipv6-address
+
+Overwrite the IPv6 destination address.
+
+Upstream streams to the address of another session are
+
+session to session streams (see Traffic Streams).
+
+access-ipv4-source-address
+
+Overwrite the access IPv4 source address (client).
+
+This option can be used to test the BNG RPF functionality
+
+with traffic sent from source addresses different than those
+
+assigned to the client.
+
+access-ipv6-source-address
+
+Overwrite the access IPv6 source address (client).
+
+This option can be used to test the BNG RPF functionality
+
+with traffic sent from source addresses different than those
+
+assigned to the client.
+
+max-packets
+
+Send a burst of N packets and stop.
+
+Default: 0 (infinity)
+
+start-delay
+
+Wait N seconds after the session is established
+
+before starting the traffic stream.
+
+Default: 0
+
+tx-label1
+
+MPLS send (TX) label (outer label).
+
+Range: 0 - 1048575
+
+tx-label1-exp
+
+EXP bits of the first label (outer label).
+
+Default: 0 Range: 0 - 7
+
+tx-label1-ttl
+
+TTL of the first label (outer label).
+
+Default: 255 Range: 0 - 255
+
+tx-label2
+
+MPLS send (TX) label (inner label).
+
+Range: 0 - 1048575
+
+tx-label2-exp
+
+EXP bits of the second label (inner label).
+
+Default: 0 Range: 0 - 7
+
+tx-label2-ttl
+
+TTL of the second label (inner label).
+
+Default: 255 Range: 0 - 255
+
+rx-label1
+
+Expected receive MPLS label (outer label).
+
+Range: 0 - 1048575
+
+rx-label2
+
+Expected receive MPLS label (inner label).
+
+Range: 0 - 1048575
+
+rx-vni
+
+Expected receive VXLAN network identifier (VNI) of traffic
+
+received as VXLAN (e.g. EVPN VXLAN).
+
+Range: 0 - 16777215
+
+ldp-ipv4-lookup-address
+
+Dynamically resolve outer label.
+
+ldp-ipv6-lookup-address
+
+Dynamically resolve outer label.
+
+bgp-evpn-rd
+
+Dynamically resolve inner label from a BGP EVPN route
+
+with this route distinguisher (e.g. 65001:100 or 10.0.0.1:5).
+
+Requires a BGP session with learn-routes and family evpn.
+
+Not supported with tx-label2.
+
+bgp-evpn-ethernet-tag
+
+Ethernet tag of the BGP EVPN route. Without bgp-evpn-mac and
+
+bgp-evpn-prefix, the label of the Ethernet A-D per EVI route
+
+(type 1) is used for EVPN VPWS (E-LINE) where stream packets
+
+are sent as Ethernet over MPLS to the destination-mac.
+
+EVPN VPWS requires this option to be set explicitly and
+
+destination-mac (unless vpws-arp is enabled).
+
+Default: 0 Range: 0 - 4294967295 (max 4294967294 for VPWS)
+
+bgp-evpn-esi
+
+ESI of the Ethernet A-D route (type 1). Not supported with
+
+bgp-evpn-mac or bgp-evpn-prefix.
+
+Default: 00:00:00:00:00:00:00:00:00:00
+
+vpws-vlan
+
+Customer VLAN within the EVPN VPWS, E-LAN or L2VPN service.
+
+All vpws-* options require EVPN VPWS, E-LAN or L2VPN.
+
+Range: 1 - 4094
+
+vpws-inner-vlan
+
+Customer inner VLAN within the EVPN VPWS, E-LAN or L2VPN
+
+service.
+
+Requires vpws-vlan.
+
+Range: 1 - 4094
+
+vpws-vlan-priority
+
+Customer VLAN priority. Requires vpws-vlan.
+
+Default: 0 Range: 0 - 7
+
+vpws-inner-vlan-priority
+
+Customer inner VLAN priority. Requires vpws-inner-vlan.
+
+Default: 0 Range: 0 - 7
+
+vpws-qinq
+
+Customer outer VLAN ethertype 0x88a8 instead of 0x8100.
+
+Requires vpws-vlan.
+
+Default: false
+
+vpws-arp
+
+Reply to ARP, IPv6 neighbor solicitation and ICMP/ICMPv6
+
+echo requests for the network-ipv4-address or
+
+network-ipv6-address received within the EVPN VPWS, E-LAN or
+
+L2VPN service. Without destination-mac (not E-LAN), the stream
+
+waits until the customer MAC is learned from those requests.
+
+Requires stream type ipv4 with network-ipv4-address or ipv6
+
+with network-ipv6-address.
+
+Default: false
+
+rx-control-word
+
+Expect pseudowire control word for received Ethernet over
+
+MPLS traffic (e.g. EVPN VPWS or E-LAN).
+
+Default: false
+
+tx-control-word
+
+Send pseudowire control word for EVPN VPWS, E-LAN or L2VPN
+
+traffic. EVPN VPWS and L2VPN streams add the control word also
+
+if requested by the remote PE, which is not signaled for EVPN
+
+E-LAN.
+
+Default: false
+
+vxlan-source-address
+
+Outer IPv4 source address (local VTEP) of EVPN streams sent
+
+as VXLAN, which should be the BGP next-hop of the routes
+
+advertised by the BNG Blaster. Requires bgp-evpn-rd.
+
+Default: local address of the BGP session of the route
+
+bgp-evpn-elan
+
+EVPN E-LAN where stream packets are sent as Ethernet over MPLS
+
+to the destination-mac (required) using label1 of the MAC/IP
+
+advertisement route (type 2) of this MAC address (known
+
+unicast) or the ingress replication label of the IMET route
+
+(type 3) with the same route distinguisher and Ethernet tag
+
+(unknown unicast). Not supported with
+
+bgp-evpn-mac, bgp-evpn-prefix or bgp-evpn-esi.
+
+Default: false
+
+bgp-l2vpn-rd
+
+Dynamically resolve the pseudowire label from the BGP L2VPN
+
+label block (RFC 6624) of the remote CE with this route
+
+distinguisher. Stream packets are sent as Ethernet over MPLS
+
+to the destination-mac (unless vpws-arp is enabled). Requires
+
+a BGP session with learn-routes and family l2vpn,
+
+bgp-l2vpn-ce-id and bgp-l2vpn-local-ce-id. Not supported with
+
+bgp-evpn-rd or tx-label2.
+
+bgp-l2vpn-ce-id
+
+CE ID of the remote CE (L2VPN site identifier of the DUT).
+
+Range: 0 - 65535
+
+bgp-l2vpn-local-ce-id
+
+CE ID of the local CE emulated by the BNG Blaster, which must
+
+be covered by the label block of the remote CE. The label is
+
+label base + local CE ID - label block offset.
+
+Range: 0 - 65535
+
+bgp-evpn-mac
+
+Use label2 of the MAC/IP advertisement route (type 2).
+
+bgp-evpn-ip
+
+IP address of the MAC/IP advertisement route (type 2).
+
+Requires bgp-evpn-mac.
+
+bgp-evpn-prefix
+
+Use the label of the IP prefix route (type 5). The address
+
+family must match the stream type. Not supported with
+
+bgp-evpn-mac.
+
+nat
+
+Enable NAT support.
+
+Default: false
+
+raw-tcp
+
+Send RAW TCP traffic (UDP-like traffic with TCP header).
+
+Default: false
+
+Stream Configuration File?
+
+The command line argument -T <filename> allows the include
+of streams defined in a separate file. The format is equal to
+streams defined in the actual configuration file, other top
+level attributes are rejected. Such stream
+configuration files could be generated by scripts and
+easily merged with the base configuration.
+
+{
+    "streams": []
+}
+
+RAW Streams?
+
+Streams with default stream-group-id set to zero are considered raw streams not
+bound to any session which is supported downstream only. For those streams, the
+destination address must be explicitly set.
+
+RAW streams can be used for traffic between network interfaces but also to send traffic
+from network to access interfaces. RAW streams received on access interfaces are verified
+by the session with the destination MAC address of the packets, which is shown as
+rx-session-id in the stream output. If the receiving session changes, the
+rx-session-changes counter is incremented and rx-session-changed-epoch stores the
+time of the last change. Packets not received by an established session are not counted.
+
+{
+    "streams": [
+        {
+            "name": "RAW",
+            "type": "ipv4",
+            "direction": "downstream",
+            "priority": 128,
+            "network-ipv4-address": "10.0.0.20",
+            "destination-ipv4-address": "1.1.1.1",
+            "length": 256,
+            "pps": 1
+        }
+    ]
+}
+
+If destination-ipv4-address is set to a multicast IP address (224.0.0.0 - 239.255.255.255),
+the BNG Blaster will set the destination MAC address to the corresponding
+multicast MAC address automatically. For unicast traffic the network gateway MAC address is used.
+
+Session to Session Streams?
+
+Traffic between sessions is tested with upstream streams sent to the
+address of another session (destination-ipv4-address or
+destination-ipv6-address), which the DUT must route back to the
+access side (subscriber to subscriber forwarding, often disabled by default).
+
+Upstream streams received on access interfaces are verified by the session
+with the destination MAC address of the packets, shown as rx-session-id in
+the stream output and counted in the RX statistics of this session. If the
+receiving session changes, the rx-session-changes counter is incremented
+and rx-session-changed-epoch stores the time of the last change. Packets
+not received by an established session are not counted.
+
+The destination address is the same for all sessions of the stream group, so
+this is typically used with static addresses, for example static
+IPoE sessions with one stream group per session. A network
+interface is not required for streams with destination address.
+
+{
+    "interfaces": {
+        "access": [
+            {
+                "interface": "eth1",
+                "type": "ipoe",
+                "outer-vlan": 100,
+                "address": "10.0.1.1",
+                "gateway": "10.0.1.254",
+                "ipv6": false,
+                "dhcp": false,
+                "stream-group-id": 1
+            },
+            {
+                "interface": "eth1",
+                "type": "ipoe",
+                "outer-vlan": 200,
+                "address": "10.0.2.1",
+                "gateway": "10.0.2.254",
+                "ipv6": false,
+                "dhcp": false,
+                "stream-group-id": 2
+            }
+        ]
+    },
+    "sessions": {
+        "count": 2
+    },
+    "streams": [
+        {
+            "name": "A-B",
+            "stream-group-id": 1,
+            "type": "ipv4",
+            "direction": "upstream",
+            "pps": 100,
+            "destination-ipv4-address": "10.0.2.1"
+        },
+        {
+            "name": "B-A",
+            "stream-group-id": 2,
+            "type": "ipv4",
+            "direction": "upstream",
+            "pps": 100,
+            "destination-ipv4-address": "10.0.1.1"
+        }
+    ]
+}
+
+TCP RAW Streams?
+
+A new option called raw-tcp is added to the stream configuraton.
+If enabled, UDP-like traffic with a constant rate is sent using a
+static (RAW) TCP header.
+
+{
+    "streams": [
+        {
+            "name": "TCP1",
+            "stream-group-id": 1,
+            "type": "ipv4",
+            "direction": "both",
+            "pps": 1,
+            "raw-tcp": true,
+            "network-ipv4-address": "10.0.0.1"
+        }
+    ]
+}
+
+This option can be used stand-alone to verify firewall filters or together
+with the new NAT option to verify NAT TCP streams.
+
+TCP flags default to SYN and can be changed at runtime using the stream-update
+command argument tcp-flags with one of the values ack, fin, fin-ack,
+syn, syn-ack, rst, push or push-ack.
+
+Stream Iterators?
+
+The BNG Blaster supports several iterators for traffic streams, such as layer 4 ports.
+
+Source and Destination Ports?
+
+The stream configuration options source/destination-port-step
+and source/destination-port-max enable deterministic port iteration.
+
+The port incrementor operates as a global iterator across all instances of a stream.
+It does not automatically reset for new sessions unless explicitly configured to do so
+using the maximum limit.
+
+Global Scope: The incrementor applies to every instance of the stream generated, regardless
+of whether those instances are created via the stream count (multiple streams per session)
+or across multiple sessions.
+
+Step Behavior: For every new stream instance instantiated, the port is increased
+by the port-step configuraton option.
+
+Reset Behavior: The port increments until it exceeds port-max. Once reached,
+the port iterator resets to the initial port value and resumes incrementing.
+
+Configuration Parameters:
+
+source/destination-port (default: 65056): The starting port number.
+
+source/destination-port-step (default: 0):        The value by which to increment the port for each new stream instance.
+
+source/destination-port-max (default: 65535): The upper limit for the port range. When the current port exceeds this value, it wraps back to source-port.
+
+Note
+
+Streams to the UDP destination port of a control protocol used in the
+same test can't be received, because these packets are decoded as that
+protocol. This applies to BFD (3784 and 4784) only if configured,
+and always to L2TP (1701 as source and destination port), DHCP (67, 68),
+DHCPv6 (546, 547) and the QMX LI port.
+
+Examples:
+
+Consider a scenario with 10 sessions, where each session generates 10 instances of a specific stream (total stream count = 100).
+The starting source-port is 1000 and source-port-step is 1.
+
+Scenario A - Global Unique Ports (Continuous Range):
+
+If you want every stream across all sessions to have a unique source port,
+ensure the source-port-max is high enough to cover the total count.
+
+Config: source-port-max: 65535
+Result: Ports are assigned sequentially from 1000 to 1099.
+
+Session 1: Ports 1000-1009
+
+Session 2: Ports 1010-1019
+
+...
+
+Session 10: Ports 1090-1099
+
+Scenario B - Per-Session Port Reuse (Repeating Range):
+
+If you want each session to use the same set of source ports, you must configure source-port-max to
+force a reset after the stream count for a single session is reached.
+
+Config: source-port-max: 1009 (Start port 1000 + 9 increments)
+Result: Ports are assigned from 1000 to 1009, then reset.
+
+Session 1: Ports 1000-1009 (Counter hits max, resets to 1000)
+
+Session 2: Ports 1000-1009 (Counter hits max, resets to 1000)
+
+...
+
+Session 10: Ports 1000-1009
+
+Stream Commands?
+
+The BNG Blaster provides multiple commands to control and check traffic streams.
+The command stream-summary returns a list of all flows with terse informations.
+This list can be optionally filtered using different arguments like session-group-id,
+name, interface and direction. This summary output can be used to identify the actual
+flow-id of a particular stream to query detailed informations using
+the stream-info flow-id <id> command.
+
+The session-streams command returns detailed stream statistics per session.
+
+$ sudo bngblaster-cli run.sock session-streams session-id 1
+
+{
+    "status": "ok",
+    "code": 200,
+    "session-streams": {
+        "session-id": 1,
+        "rx-packets": 59670,
+        "tx-packets": 54610,
+        "rx-accounting-packets": 59655,
+        "tx-accounting-packets": 54594,
+        "rx-pps": 1100,
+        "tx-pps": 1000,
+        "rx-bps-l2": 9028800,
+        "tx-bps-l2": 8240000,
+        "rx-mbps-l2": 9.0288,
+        "tx-mbps-l2": 8.24,
+        "streams": [
+            {
+                "name": "BestEffort",
+                "direction": "upstream",
+                "flow-id": 1,
+                "rx-first-seq": 362,
+                "rx-last-seq": 54593,
+                "rx-tos-tc": 0,
+                "rx-outer-vlan-pbit": 0,
+                "rx-inner-vlan-pbit": 0,
+                "rx-len": 1014,
+                "tx-len": 1030,
+                "rx-packets": 54232,
+                "tx-packets": 54594,
+                "rx-loss": 0,
+                "rx-delay-us-min": 37,
+                "rx-delay-us-max": 98595,
+                "rx-pps": 1000.0,
+                "tx-pps": 1000.0,
+                "rx-pps-max": 1000.0,
+                "tx-pps-max": 1000.0,
+                "tx-bps-l2": 8240000,
+                "rx-bps-l2": 8112000,
+                "rx-bps-l3": 8000000,
+                "tx-mbps-l2": 8.24,
+                "rx-mbps-l2": 8.112,
+                "rx-mbps-l3": 8.0,
+                "rx-first-epoch": 12001,
+                "rx-last-epoch": 12055
+            },
+            {
+                "name": "BestEffort",
+                "direction": "downstream",
+                "flow-id": 2,
+                "rx-first-seq": 362,
+                "rx-last-seq": 54593,
+                "rx-tos-tc": 0,
+                "rx-outer-vlan-pbit": 0,
+                "rx-inner-vlan-pbit": 0,
+                "rx-len": 1026,
+                "tx-len": 1014,
+                "rx-packets": 54232,
+                "tx-packets": 54594,
+                "rx-loss": 0,
+                "rx-delay-us-min": 43,
+                "rx-delay-us-max": 98903,
+                "rx-pps": 1000.0,
+                "tx-pps": 1000.0,
+                "rx-pps-max": 1000.0,
+                "tx-pps-max": 1000.0,
+                "tx-bps-l2": 8112000,
+                "rx-bps-l2": 8208000,
+                "rx-bps-l3": 8000000,
+                "tx-mbps-l2": 8.112,
+                "rx-mbps-l2": 8.208,
+                "rx-mbps-l3": 8.0,
+                "rx-first-epoch": 12001,
+                "rx-last-epoch": 12055
+            },
+            {
+                "name": "Voice",
+                "direction": "downstream",
+                "flow-id": 3,
+                "rx-first-seq": 37,
+                "rx-last-seq": 5458,
+                "rx-tos-tc": 128,
+                "rx-outer-vlan-pbit": 0,
+                "rx-inner-vlan-pbit": 0,
+                "rx-len": 1026,
+                "tx-len": 1014,
+                "rx-packets": 5422,
+                "tx-packets": 5458,
+                "rx-loss": 0,
+                "rx-delay-us-min": 41,
+                "rx-delay-us-max": 96548,
+                "rx-pps": 100.0,
+                "tx-pps": 100.0,
+                "rx-pps-max": 100.0,
+                "tx-pps-max": 100.0,
+                "tx-bps-l2": 811200,
+                "rx-bps-l2": 820800,
+                "rx-bps-l3": 800000,
+                "tx-mbps-l2": 0.8112,
+                "rx-mbps-l2": 0.8208,
+                "rx-mbps-l3": 0.8,
+                "rx-first-epoch": 12001,
+                "rx-last-epoch": 12055
+            }
+        ]
+    }
+}
+
+The rx-outer-vlan-pbit might be wrong depending on the network interface driver and
+optional VLAN offloading.
+
+The measured rx-delay-us-min/max shows the minimum and maximum calculated delay
+in microseconds. The delay is calculated by subtracting the send and receive timestamp.
+The send timestamp is stored in the BBL header (see section Traffic). This calculated
+result depends also on the actual test environment, configured rx-interval and host IO
+delay.
+
+Traffic streams will start as soon as the session is established using the rate as configured
+starting with sequence number 1 for each flow. The attribute rx-first-seq stores the first
+sequence number received. Assuming the first sequence number received for a given flow is 1000
+combined with a rate of 1000 PPS would mean that it took around 1 second until forwarding is
+working. After the first packet is received for a given flow, for every further packet it checks
+if there is a gap between the last and new sequence number which is then reported as a loss.
+
+The rx/tx-accounting-packets are all packets that should be counted in the session volume
+accounting of the BNG, meaning session RX/TX packets excluding control traffic.
+
+Each flow can be queried separately using jsonpath expression with name and direction or flow-id.
+
+$ sudo bngblaster-cli run.sock session-streams session-id 1 | jq '."session-streams".streams[] | select(.name == "BE" and .direction == "downstream" )'
+
+{
+    "name": "BE",
+    "direction": "downstream",
+    "flow-id": 2,
+    "rx-first-seq": 33,
+    "rx-last-seq": 27040,
+    "rx-tos-tc": 213,
+    "rx-outer-vlan-pbit": 0,
+    "rx-inner-vlan-pbit": 0,
+    "rx-len": 126,
+    "tx-len": 114,
+    "rx-packets": 27008,
+    "tx-packets": 27040,
+    "rx-loss": 0,
+    "rx-delay-us-min": 50,
+    "rx-delay-us-max": 10561,
+    "rx-pps": 99.2,
+    "tx-pps": 99.2,
+    "rx-pps-max": 100.0,
+    "tx-pps-max": 100.0,
+    "tx-bps-l2": 90470,
+    "rx-bps-l2": 99993,
+    "rx-bps-l3": 79360,
+    "tx-mbps-l2": 0.09047,
+    "rx-mbps-l2": 0.099993,
+    "rx-mbps-l3": 0.07936,
+    "rx-first-epoch": 12001,
+    "rx-last-epoch": 12273
+}
+
+The stream rates rx-pps and tx-pps and the rates in bits per second
+derived from them are moving averages over the last 5 seconds with a
+resolution of 1/100 packets per second. Because the moving average counts
+whole packets, it can differ from the configured rate by up to one packet
+per window (0.2 PPS). The rx-pps-max and tx-pps-max values are the
+highest moving averages seen. Rates are only calculated for streams with at
+least 1 PPS and with the traffic option stream-rate-calculation enabled.
+
+The JSON report is generated after all streams are stopped, so the rates
+in the report may already be lower than during the test. The average rate
+over the whole test can be calculated from the stream output as
+rx-packets / (rx-last-epoch - rx-first-epoch).
+
+All *-epoch values (tx-first-epoch, rx-first-epoch,
+rx-last-epoch, rx-interface-changed-epoch and
+rx-session-changed-epoch) are seconds of the monotonic system clock
+(time since boot), not Unix time. They are not
+affected by NTP or manual clock changes and are only meaningful relative
+to each other, for example as differences between streams or against the
+BGP raw-update-start-epoch and raw-update-stop-epoch values,
+which use the same clock. A value of 0 means that the event has not
+happened yet.
+
+Start/Stop Traffic?
+
+The BNG Blaster provides multiple options to start, stop and autostart traffic streams
+which are divided into two parts. The global traffic state and the flow state.
+
+The global traffic state determines whether any traffic stream can be sent or not.
+The flow state is a property of each flow that indicates whether it is enabled or disabled.
+
+Before sending a packet, the BNG Blaster performs several checks to ensure that the
+flow is ready to send. These checks include:
+
+The global traffic state must be enabled.
+
+The flow state must be enabled.
+
+The TX interface for the flow must be up.
+
+The endpoint for the flow must be active (e.g. PPPoE session still established).
+
+The global traffic state can be changed by multiple methods like the configuration
+parameter { "traffic": { "autostart": true/false } }, the commands traffic-start/stop,
+and the keyboard shortcuts F7/F8. All these methods have the same effect of setting
+the global traffic state.
+
+The flow state can be changed by different configurations and commands, depending on the traffic type.
+There are three types of traffic: unicast-streams, multicast-streams, and session-traffic.
+
+The configuration section {"streams": []} defines two kinds of streams: unicast or multicast.
+The destination IP address determines the stream type: multicast IP means multicast stream,
+otherwise unicast stream. The configuration {"traffic": {"stream-autostart": true/false}}
+and {"traffic": {"multicast-autostart": true/false}} control the initial state of unicast
+and multicast streams, respectively. The commands stream-start/stop
+and multicast-traffic-start/stop can modify the state of these streams at any time.
+
+$ sudo bngblaster-cli run.sock stream-start session-group-id 1 direction upstream
+
+The configuration {"session-traffic": {}} defines another kind of stream called session-traffic.
+The configuration {"session-traffic": {"autostart": true/false}} controls the initial state
+of session-traffic. The commands session-traffic-start/stop
+can modify the state of these streams at any time.
+
+$ sudo bngblaster-cli run.sock session-traffic-start session-id 1
+
+Details about all commands and their arguments can be found in the API/CLI section.
+
+Fragmentation?
+
+The BNG Blaster offers optional support for reassembling fragmented IPv4 traffic streams.
+This reassembly feature is currently limited to access and network interfaces and is specifically
+designed for BNG Blaster stream traffic. While the BNG Blaster does not fragment packets itself,
+it can reassemble packets fragmented by the device under test if the feature is enabled.
+
+The following configuration is necessary to enable the reassembly of fragmented IPv4 traffic streams:
+
+{
+    "traffic": {
+        "reassemble-fragments": true
+    }
+}
+
+The stream-info command returns the field rx-fragments, which tracks the number of fragments
+used to reassemble a packet. This value has a minimum of 2, as fragmented packets consist of at
+least two fragments. Typically, it ranges between 2 and 3.
+
+Another field, rx-fragment-offset, indicates the largest offset value among all fragments.
+This value, when added to the size of the IPv4 header, should always be less than or equal to
+the configured MTU.
+
+$ sudo bngblaster-cli run.sock stream-info flow-id 1
+{
+    "status": "ok",
+    "code": 200,
+    "stream-info": {
+        "flow-id": 1,
+        ...
+        "rx-fragments": 2,
+        "rx-fragment-offset": 1472, <<<< 1472 + 20 byte IPv4 header == 1492 (MTU)
+        ...
+    }
+}
+
+BNG Blaster Traffic?
+
+Blaster Header and Fast Decode Signature
+
+The 48 Byte fixed size BNG Blaster Header is added to all data packets
+for traffic validation and fast decoding. The header is expected on the
+last 48 bytes of the packet.
+
+The type is set to 1 for all unicast session traffic and 2 for
+IPv4 multicast traffic.
+
+Unicast Session Traffic?
+
+The 64-bit session key is used for all traffic from access (upstream)
+and to access (downstream) interfaces to identify the corresponding
+session which has sent or should receive the packet.
+
+0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| BNG Blaster Magic Sequence                                    |
+|                                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Type          | Sub-Type      | Direction     | TX TOS        |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Session Identifier                                            |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Session Access Interface Index                                |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Session Outer VLAN            | Session Inner VLAN            |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Flow Identifier                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Reserved                                                      |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Flow Sequence Number                                          |
+|                                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Nanosecond Send Timestamp                                     |
+|                                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+Multicast Traffic?
+
+0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| BNG Blaster Magic Sequence                                    |
+|                                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Type          | Sub-Type      | Direction     | TX TOS        |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Reserved                                                      |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Source                                                        |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Group                                                         |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Flow Identifier                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Reserved                                                      |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Flow Sequence Number                                          |
+|                                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Nanosecond Send Timestamp                                     |
+|                                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+Note
+
+All attributes except IP addresses in the Blaster Header are
+stored in host byte order for faster processing
+(LE or BE depending on the test system).
+
+BNG Blaster Magic Sequence?
+
+The 64-bit magic sequence is the word RtBrick! decoded as ASCII:
+
+0x5274427269636b21
+
+Storing the magic number on a fixed offset allows fast identification
+of blaster traffic.
+
+Flow Identifier?
+
+The 32-bit flow identifier is a globally unique number that identifies
+the flow. It is followed by 32 reserved bits set to zero, which keeps the
+header compatible with former versions using a 64-bit little-endian
+flow identifier.
+
+Flow Sequence Number?
+
+The 64-bit flow sequence number is a sequential number starting with 1
+and incremented per packet primary used to identify packet loss.
+
+This number 0 means that sequencing is disabled.
+
+Nanosecond Send Timestamps?
+
+The 64-bit nanoseconds send timestamp is used for optional latency and
+jitter calculations.
+
+0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Seconds                                                       |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Nano Seconds                                                  |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+The timestamp 0 means that timestamps are disabled.
+
+         Previous
+        Next 
+
+    ? Copyright 2020-2026, RtBrick, Inc..
+
+  Built with Sphinx using a
+    theme
+    provided by Read the Docs.
