@@ -22,6 +22,11 @@ of that step, not a requirement of it. The HA pair of M2 has its user
 plane side built; its control plane failover without Kubernetes is open
 work (ADR 0086).
 
+Status 2026-12-15: that failover is built (ADR 0090: a lease from two
+of three voters, the other CP and a witness), and so are the host
+packages, the installer, the in-place update and the VM image (ADR
+0098, ADR 0100). m2-acceptance.md's ACC-2 and ACC-13 prove them.
+
 ## Endgoal
 
 A TR-459 disaggregated BNG platform where an operator can start on one
