@@ -142,6 +142,7 @@ DataplanePort; the impact classifier classes a change of `lag-type`,
 | AGG-17 | derived link into the group | tests/63-lag-switchover: the operator's switchover both ways, and the control plane's promotion both ways when the active's port falls below min-links |
 | AGG-18 | adoption | suite: agent restart, LACP and sessions untouched |
 | AGG-19 | the Linux bond as partner | the container suite and the hardware leg |
+| AGG-20 | deploy/helm/osvbng-up (`osvbng-up.links`, the bindings) | tests/65-k3s-lag; `make helm-check` |
 
 ## The suites
 
@@ -242,3 +243,21 @@ subscribers and the four lines up through the aggregates, takes each
 link of the active's access port and of its handoff port down in
 turn, so each member carries every line by itself, and moves the
 group both ways. The configuration is tests/53's file unchanged.
+
+## Under Kubernetes (2026-12-15)
+
+AGG-20, ADR 0111's second amendment. The user plane chart flattens
+its ports into links, one per port or per member, and everything it
+renders reads that list: the Multus attachments, the networks
+annotation, the device plugin requests and the two bindings, where a
+role's links are joined with "+". tests/65-k3s-lag is tests/21's
+node with four devices given to two roles and a kernel bond at each
+far end. DPDK members are rendered by `make helm-check` only.
+
+Found while running it: tests/21 failed on main since osvbng #625,
+which gave the subscribers it shares with tests/01 a full-size
+double-tagged stream and widened tests/01's access link but not
+tests/21's. The far end of a veth refuses a frame beyond its MTU, the
+kernel leaves the refused frame at the head of the af_packet transmit
+ring, and nothing leaves the port after it. A real NIC transmits the
+frame; the suite's link is now sized as tests/01's.
