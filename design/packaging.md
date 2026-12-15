@@ -253,7 +253,8 @@ tests:
    drop-in, and `cp.env` for a control plane alone (the SCi and the
    CPRi on the address given, gNMI on loopback).
 4. prepare the host: `/etc/default/grub.d/osvbng.cfg` with
-   `isolcpus=<cpus>` and the hugepage parameters, `update-grub`, a
+   `isolcpus=<cpus> nohz_full=<cpus> rcu_nocbs=<cpus>` (ADR 0098's
+   amendment of 2026-12-15) and the hugepage parameters, `update-grub`, a
    reboot flagged when `/proc/cmdline` lacks any of them, and
    `mlx5_ib` and `ib_uverbs` loaded now and at boot for a ConnectX
    port.
