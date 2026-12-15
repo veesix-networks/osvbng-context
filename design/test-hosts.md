@@ -44,12 +44,18 @@ Every cable crosses the two nodes; none loops a card to itself.
 | Link | Role | osvbng-dut-2 | osvbng-dut-1 |
 | --- | --- | --- | --- |
 | L1 | access | ConnectX-5 port 0 | ConnectX-5 port 0 |
-| L2 | spare, not cabled yet | ConnectX-5 port 1 | ConnectX-5 port 1 |
+| L2 | core of the load rig (ADR 0112) | ConnectX-5 port 1 | ConnectX-5 port 1 |
 | L3 | core | X520 port 0 | X710 port 0 |
 | L4 | the hardware suites' return path; tests/60-acceptance's management network while it stands | X520 port 1 | X710 port 1 |
 
 `make cabling` in osvbng-dut checks each cable by LLDP against the
 inventory.
+
+L1 and L2 are 100G, so a box on one node has its access and its core
+each on a 100G link to a generator on the other. L2 was cabled on
+2026-12-15 with 100GBASE-SR4 optics and came up at 100G with RS FEC:
+800,000 frames of 8,900 bytes crossed it with none lost, no CRC or
+symbol error and no bit corrected by FEC at either end.
 
 ## What runs where
 
