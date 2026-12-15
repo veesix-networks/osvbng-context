@@ -231,7 +231,6 @@ rounds, after the research note).
   or a trust root and network access on the box, for what one Ed25519
   verify in the standard library does.
 
-
 ## Amendment (2026-12-15): the installer writes nohz_full and rcu_nocbs with isolcpus
 
 Point 9's host preparation isolated the user plane's CPUs with
