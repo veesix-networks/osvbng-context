@@ -729,3 +729,27 @@ raised the kernel MTU above the port's, which hid it on the uplinks.
 Proof: tests/01 "A Full-Size Packet Crosses The QinQ Circuit Both
 Ways", a 1500 byte stream each way through the QinQ circuit at the
 unset port MTU, the kernel interface read at 1508.
+
+## Amendment, 2026-12-15: the default pool is beside the rings
+
+Point 4 of the mlx5 amendment left the default pool at 16384 and told
+a user plane with workers on a ConnectX port to set `packet-buffers`.
+Two ConnectX ports fill that default with their rings alone, and the
+agent's opening check refused it before the agent had associated, so
+no configuration could reach a box with two such ports (osvbng #690
+made it start once the setting arrived). Brandon decided the same day
+that such a box starts with nothing set.
+
+- **An unset `packet-buffers` is 16384 and what the receive rings of
+  the node's mlx5 ports hold**: 8192 a port for each worker, or for
+  the main thread with no workers. The rings own their buffers from
+  the first moment, so this is the pool the workers had before with
+  the rings beside it, not a margin: nothing is added for a port
+  whose ring VPP sizes itself.
+- **A value the operator set is theirs.** It is never grown, and one
+  the rings fill is refused by name when it arrives and at a launch,
+  as point 4 says.
+- The hugepage budget is checked against the grown default as against
+  any pool; a budget too small for it is refused with the numbers.
+- The leaf's description and the configuration guide say what the
+  default is on such a user plane.
