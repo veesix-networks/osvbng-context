@@ -137,3 +137,28 @@ what the operator chooses is on the port in the configuration.**
   for a DPDK device, which the kernel does not hold.
 - **All five VPP modes:** two of them misorder or duplicate traffic,
   and each is a mode to prove.
+
+## Amendment, 2026-12-15: what the build found
+
+- **Point 2, the capability.** The control plane's verifiers read
+  configuration, not a user plane's Hello, so there is no commit to
+  refuse. The user plane advertises `port_aggregation` and refuses,
+  by name, an aggregation on a role it holds as one device; the
+  refusal reaches the operator as the entity's status, as a port with
+  no device does (ADR 0052 point 2).
+- **Point 2, an aggregate with nothing set.** The container has no
+  presence of its own. A port with no leaf set is rendered with no
+  aggregation, and a user plane whose node binds several devices to
+  it aggregates them with the defaults.
+- **Point 1, vdevs.** An aggregate of the lab's net_af_packet vdevs is
+  refused: a vdev is found in VPP by its kernel interface's MAC, and
+  the members of a bond all carry the bond's. The lab aggregates
+  kernel interfaces through the host port binding.
+- **Point 5, the report.** A member that leaves or joins under a port
+  whose link does not change is still reported at once: the state
+  names each member. The first suite run read a lost member as in
+  the aggregate until something else was reported.
+- **The Helm charts** bind one device to a role and are unchanged; an
+  aggregate is for a host installed from the packages or under
+  Compose until someone needs it under Kubernetes.
+

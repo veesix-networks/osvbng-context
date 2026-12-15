@@ -4,7 +4,7 @@
 - Decisions: ADR 0111 (this), ADR 0052 (ports), ADR 0048 (launch
   settings), ADR 0038 point 9 (the tracked link)
 - Research: research/port-aggregation.md (ledger AGG)
-- Status: design, 2026-12-15
+- Status: built in part, 2026-12-15; see "As built"
 
 A role the node binds to several devices is one port. This document
 says where each piece lives and which test proves each ledger row.
@@ -172,3 +172,34 @@ ping crossed, `lcp create` made the pair on the bond, and with one
 far end set down VPP had one active member four seconds later and
 the ping still crossed. Changing a member's MAC to the bond's also
 wrote it to the kernel interface, as an af_packet port's MAC is.
+
+## As built (osvbng #675, 2026-12-15)
+
+What landed: the binding syntax in the driver, the container
+entrypoint, the package's bind script and `osvbng install`; the bond
+made and adopted by name (`internal/dataplane/vpp/aggregate.go`);
+contract v0.24; the YANG container with its classes and state;
+bng_l2gw and bng_qos on a bond (osvbng-vpp #59); tests/61 in
+containers against the kernel's bond, on both an access and a core
+port; the docs.
+
+Differences from the design above, each in ADR 0111's amendment: the
+capability is the user plane's refusal, not a commit's; an aggregate
+of vdevs is refused; a member's change is reported under a port that
+stays up.
+
+Open, with what stands in for it today:
+
+- AGG-8 (a member that has not agreed carries nothing): VPP's own
+  behavior, not asserted by a case.
+- AGG-14 (the L2 gateway on an aggregate): proven in the perf rig,
+  where a line on a bond switches frames both ways; no lab case yet.
+- AGG-15 (the QoS owner on an aggregate): the change is in, its rows
+  are unchanged, and nothing asserts the owner it picks.
+- AGG-17 (a switchover with both members' ports aggregated): tests/61
+  has one user plane, whose group withdraws its pool below min-links;
+  the two-member case is not built.
+- AGG-19 (real NICs): the hardware leg on the 10G pair is not run. A
+  port on vfio-pci is proven only under the Helm charts and in a
+  guest, so the leg needs one of those two shapes.
+
