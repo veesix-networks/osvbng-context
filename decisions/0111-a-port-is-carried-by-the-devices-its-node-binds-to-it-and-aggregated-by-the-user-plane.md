@@ -162,3 +162,33 @@ what the operator chooses is on the port in the configuration.**
   aggregate is for a host installed from the packages or under
   Compose until someone needs it under Kubernetes.
 
+## Amendment, 2026-12-15: a port's members in the user plane chart
+
+The last clause above left the Helm charts at one device to a role
+until someone needed an aggregate under Kubernetes. Brandon asked for
+it the same day, so a Kubernetes install is no longer the one shape
+that cannot connect a LAG.
+
+- **The values.** A port lists `members` in place of its own `device`
+  and `resource`: two or more, in the order the driver aggregates
+  them, each bound as a port is (a kernel device, a device plugin
+  resource, or both for an mlx5 port) and all of one kind. The chart
+  refuses a port with members and keys of its own, members of two
+  kinds, and one member.
+- **One resource per DPDK member.** A member's resource gives the pod
+  exactly one device, as a port's does (ADR 0052 point 2). Asking one
+  resource for two devices was the alternative: the kubelet names
+  them in one variable in no stated order, and the binding's order is
+  the members' positions in the state, so it was not taken.
+- **A kernel member is `<role>-<n>` in the pod**, its own Multus
+  attachment, which bounds a role with kernel members at 13
+  characters; the chart refuses a longer one.
+- **Nothing else changes.** The chart renders the same two settings,
+  each role's members joined with "+", which the driver has read
+  since point 1; the pod's capabilities and its unprivileged
+  container are as they were.
+
+tests/65-k3s-lag installs the charts on k3s with kernel members and
+`make helm-check` asserts the DPDK render and the refusals. DPDK
+members under Kubernetes are rendered and not run: the lab's k3s
+suite has no vfio devices to give two resources.
