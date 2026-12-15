@@ -136,7 +136,7 @@ DataplanePort; the impact classifier classes a change of `lag-type`,
 | AGG-11 | status report, YANG state | unit; suite: the state names the partner |
 | AGG-12 | capability, verifier | unit: the commit refused on a UP without it |
 | AGG-13 | linux-cp on the bond | suite: BGP up over an aggregated core port |
-| AGG-14 | bng_l2gw | suite: a wholesale circuit on an aggregated port forwards both ways |
+| AGG-14 | bng_l2gw | tests/64-l2gw-lag: the static map and the lines forward both ways with access0 and handoff0 aggregated, on each member alone |
 | AGG-15 | bng_qos | unit in the perf rig: the owner is a worker of a member's queue; suite 32's shaper case on an aggregated port |
 | AGG-16 | perf rig | PERF.md rows |
 | AGG-17 | derived link into the group | tests/63-lag-switchover: the operator's switchover both ways, and the control plane's promotion both ways when the active's port falls below min-links |
@@ -190,8 +190,6 @@ stays up.
 
 Open, with what stands in for it today:
 
-- AGG-14 (the L2 gateway on an aggregate): proven in the perf rig,
-  where a line on a bond switches frames both ways; no lab case yet.
 - AGG-15 (the QoS owner on an aggregate): the change is in, its rows
   are unchanged, and nothing asserts the owner it picks.
 
@@ -233,3 +231,14 @@ group reads an aggregated port's derived link as any port's. Measured
 on the lab node, an operator's switchover lost at most two packets of
 a 10 pps flow in either direction. Nothing in the product changed for
 it.
+
+## The L2 gateway on aggregated ports (2026-12-15)
+
+tests/64-l2gw-lag closes AGG-14. It is tests/53's lab with access0
+and handoff0 of both user planes two links each, a switch with kernel
+bonds at each side. It reads the device-input arc of every member
+(bond-input, then bng-l2gw-input), brings the static map's two
+subscribers and the four lines up through the aggregates, takes each
+link of the active's access port and of its handoff port down in
+turn, so each member carries every line by itself, and moves the
+group both ways. The configuration is tests/53's file unchanged.
