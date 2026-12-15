@@ -2,7 +2,7 @@
 
 - Issue: osvbng #675
 - Date: 2026-12-15
-- Status: built in part, 2026-12-15 (osvbng #675): the rows marked done; AGG-14 and AGG-15 are open, see design/port-aggregation.md "As built"
+- Status: built in part, 2026-12-15 (osvbng #675): the rows marked done; AGG-15 is open, see design/port-aggregation.md "As built"
 - Ledger prefix: AGG
 
 ## Question
@@ -120,7 +120,7 @@ them.
 | AGG-11 | The port's state shows each member's link, whether it is in the aggregate, and the partner's system id and key; a member is named there by its position in the binding, not by a device | rule 5; VPP lacp.api `sw_interface_lacp_details`; openconfig-lacp member state | done | `TestAggregateLinkIsTheMembersAgainstMinLinks`, `TestUserPlaneStateFromTheServer`; tests/61 "Both Members Of Each Port Agree LACP With The Kernel's Bond" |
 | AGG-12 | A user plane advertises whether it aggregates, and a user plane that holds a role as one device refuses an aggregation on it by name | CLAUDE.md rule 9 question 3; up-contract.md capability gating | done | `TestAggregatePortEntity` (an aggregation on a role bound to one device refused by name); tests/61 "Each Role Bound To Two Interfaces Is One Port Named By The Role" (the capability as advertised) |
 | AGG-13 | A core port that is aggregated carries its kernel mirror pair as a single port does: FRR's sessions run over the bond | ADR 0038; VPP linux-cp | done | tests/61 "The Routing Stack Runs Over The Aggregated Core Port" |
-| AGG-14 | The L2 gateway works on an aggregated port: its `device-input` feature runs for frames of the bond | VPP bonding node.c (a feature on the bond's own arc never runs); bng_l2gw.c 33 to 36 | open | - |
+| AGG-14 | The L2 gateway works on an aggregated port: its `device-input` feature runs for frames of the bond | VPP bonding node.c (a feature on the bond's own arc never runs); bng_l2gw.c 33 to 36 | done | tests/64 "The Gateway's Input Runs On Every Member Behind The Bond's", "Every Subscriber Reaches The Retail BNG Through The Aggregates", "Either Member Of The Access Port Alone Carries Every Line", "Either Member Of The Handoff Port Alone Carries Every Line" |
 | AGG-15 | The QoS owner rule names a worker that serves the port: on an aggregated port, a worker that polls a member's queue | bng_qos.c `bng_qos_owner`, `serves_port` (reads the port's own receive queues, of which a bond has none); ADR 0060 point 3 | open | - |
 | AGG-16 | The cost of the bond's receive and transmit nodes is measured on the terminated IPoE and PPPoE paths, release build, and recorded; a path that does not cross a bond pays nothing | CLAUDE.md rule 4; vpp-dataplane-performance.md | done | osvbng-vpp #59: plugins/bng_l2gw/docs/PERF.md "A line on a bond" (bond-input 10.4 clocks a packet, the bond's transmit node 10.4; every row that crosses no bond unchanged) |
 | AGG-17 | Group behavior is unchanged: a switchover in both directions with the port aggregated on both members, and a member whose aggregate falls below its minimum loses the group as a port whose link fell | CLAUDE.md rule 10; ADR 0021 | done | tests/63 "Switchover To up2 Moves The Subscribers Within A Second", "Switchover Back To up1 Moves The Subscribers Within A Second", "Below Its Minimum The Active's Port Hands The Group To The Other Member Both Ways" |
