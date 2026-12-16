@@ -1,6 +1,6 @@
 # ADR 0112 - Load is measured per worker with TRex, and every trial is exported
 
-- Status: Accepted
+- Status: Accepted; point 1 and the last sentence of point 6 replaced by ADR 0116
 - Date: 2026-12-15
 - Deciders: Brandon
 
