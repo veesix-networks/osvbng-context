@@ -12,7 +12,7 @@ it. A user plane past what it can forward then pauses its neighbours
 instead of discarding, which moves its overload into an OLT's or a
 core router's buffers. The load suite found it as 115 million pause
 frames that hid the box's limit (research/port-flow-control.md,
-osvbng #). Put to Brandon on 2026-12-16: off by default with a
+osvbng #708). Put to Brandon on 2026-12-16: off by default with a
 port setting, or the NIC's default documented. He chose off.
 
 ## Decision
