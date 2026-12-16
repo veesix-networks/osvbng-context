@@ -43,15 +43,15 @@ blocked: an operator who monitors by subscription.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| GSH-1 | A show names each LDP neighbor of a user plane with its session's state as the stack reports it, OPERATIONAL among the five | rfc5036 2.5.4; osvbng #579 | open | - |
-| GSH-2 | LDP runs in the default network instance alone, so the show in any other is refused and never answered from the default one | ADR 0038 point 8; rule 8a | open | - |
-| GSH-3 | A ONCE subscription sends each path's update, then `sync_response`, and the RPC is closed | gnmi 3.5.1.1, 3.5.1.5.1 | open | - |
-| GSH-4 | A SAMPLE subscription sends the value once per `sample_interval` | gnmi 3.5.1.5.2 | open | - |
-| GSH-5 | A `sample_interval` the target cannot support closes the RPC with InvalidArgument; 0 is the lowest the target supports | gnmi 3.5.1.5.2 | open | - |
-| GSH-6 | With `suppress_redundant` an unchanged value is not sent, and with a `heartbeat_interval` one update goes per interval regardless | gnmi 3.5.1.5.2 | open | - |
-| GSH-7 | With `updates_only` the current state is not sent: a ONCE sends `sync_response` alone, a STREAM's first update is the next sample | gnmi 3.5.1.2 | open | - |
-| GSH-8 | A path that does not exist yet does not close a STREAM's RPC; the target goes on and sends when it does | gnmi 3.5.1.3 | open | - |
-| GSH-9 | A second SubscriptionList on the RPC is answered with an error of InvalidArgument and the RPC stays; TARGET_DEFINED with a `sample_interval` is refused InvalidArgument | gnmi 3.5.1.1, 3.5.1.5.2 | open | - |
+| GSH-1 | A show names each LDP neighbor of a user plane with its session's state as the stack reports it, OPERATIONAL among the five | rfc5036 2.5.4; osvbng #579 | done | `TestShow`; tests/25-l3vpn "The Operator Reads A Member's LDP Session Over gNMI" |
+| GSH-2 | LDP runs in the default network instance alone, so the show in any other is refused and never answered from the default one | ADR 0038 point 8; rule 8a | done | `TestShow` |
+| GSH-3 | A ONCE subscription sends each path's update, then `sync_response`, and the RPC is closed | gnmi 3.5.1.1, 3.5.1.5.1 | done | `TestSubscribeShowOnce` |
+| GSH-4 | A SAMPLE subscription sends the value once per `sample_interval` | gnmi 3.5.1.5.2 | done | `TestSubscribeShowSample`; tests/12-routing "A Sample Subscription On A Member's Peers Sees The Session Drop" |
+| GSH-5 | A `sample_interval` the target cannot support closes the RPC with InvalidArgument; 0 is the lowest the target supports | gnmi 3.5.1.5.2 | done | `TestSubscribeShowRefusals`, `TestSubscribeShowSample` |
+| GSH-6 | With `suppress_redundant` an unchanged value is not sent, and with a `heartbeat_interval` one update goes per interval regardless | gnmi 3.5.1.5.2 | done | `TestSubscribeShowSample` |
+| GSH-7 | With `updates_only` the current state is not sent: a ONCE sends `sync_response` alone, a STREAM's first update is the next sample | gnmi 3.5.1.2 | done | `TestSubscribeShowOnce`, `TestSubscribeShowSample` |
+| GSH-8 | A path that does not exist yet does not close a STREAM's RPC; the target goes on and sends when it does | gnmi 3.5.1.3 | done | `TestSubscribeShowSample` |
+| GSH-9 | A second SubscriptionList on the RPC is answered with an error of InvalidArgument and the RPC stays; TARGET_DEFINED with a `sample_interval` is refused InvalidArgument | gnmi 3.5.1.1, 3.5.1.5.2 | done | `TestSubscribeShowRefusals`, `TestSubscribeShowSample` |
 
 ## Options the spec leaves open, and the choice
 
