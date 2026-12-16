@@ -2,7 +2,7 @@
 
 Written before implementation, per ADR 0024.
 
-- Issue: osvbng #
+- Issue: osvbng #708
 - Phase 1 step or work package: none; found by the load suite
 - Feeds ADRs: 0115
 
