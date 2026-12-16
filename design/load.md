@@ -167,12 +167,64 @@ either exceeds a slack of 2,000 frames is not valid. A trial the
 generator could not offer at its rate is flagged, and a search whose
 answer was bounded that way says "at least".
 
-**What the generator could not do**, found by reading the samples
-against the totals: past about 12.2 million packets a second each
-way (37.5 Gb/s of the mix) TRex still sends every frame of a timed
-trial, only later, so a minute at 45 Gb/s took 72 seconds. The count
-alone hides it; the trial's wall time is the check. And its
-`queue_full` counter is retries, not shortfall.
+**What read as the generator's limit and was the box's**
+(corrected 2026-12-16). Past about 12.2 million packets a second
+each way a timed trial took longer than its time, a minute at 45
+Gb/s 72 seconds, and that was written down as TRex's ceiling. It was
+Ethernet flow control: mlx5 ports come up sending and obeying pause
+frames, the box's ports had sent 115 million of them, and a box past
+its limit was slowing the generator and losing nothing. Every figure
+that read "at least, the generator's limit" was the box's limit with
+no loss shown. rfc2544's throughput is what a device forwards without
+losing, with nothing holding the tester back, so:
+
+- `node.sh flow-control-off` runs at both ends before every run, and
+  `node.sh pause` reads each port's pause counters before and after;
+  merge.py fails a run in which either end sent one or still has
+  flow control on.
+- With pause off a port past its limit discards before any queue,
+  which the kernel counts (`rx_discards_phy`) and VPP's rx-miss does
+  not. The sampler reads it for each port a second and it is in the
+  box's count; without it a ramp's lossy steps read as frames "in no
+  counter of the box".
+- Reading those counters is not free. Asked every second through a
+  trial (`ethtool -S` on the kernel's side of a port DPDK holds), the
+  query cost frames now and then: a half hour at 30 Gb/s each way
+  lost between a few hundred and twenty thousand frames in one or two
+  moments, with nothing on the workers' CPUs in the kernel's trace at
+  those moments, and none once the sampler asked only while no trial
+  ran. A sample inside a trial carries the count from before it.
+- The generator's own port discarding what the box sent it read as
+  the box's loss. Its discards are read around each run and any is a
+  run that is not the box's figure. Two changes made it keep up to
+  about 15 million packets a second each way: its ports' MTU at 2000,
+  so they receive through the PMD's vectorized path as the mix's
+  frames allow, and its threads the card's cores and their
+  hyperthreads, 20 for 10.
+- A trial's wall time is still the check that the generator kept its
+  rate, less the time TRex itself takes to start and stop its
+  streams, measured on the warm-up trial: with the few thousand
+  streams of 65,000 subscribers that is over a second, which a ten
+  second trial's allowance did not have. Where a trial is long
+  enough to have them, the generator's own per-second samples are
+  the check instead: the median rate through the trial against the
+  rate asked.
+
+`queue_full` is retries, not shortfall.
+
+**Where the box's limit is** (2026-12-16, osvbng #699). With one,
+two and four workers the workers are full. With six and eight they
+are not: at the limit their vectors hold 5 to 11 packets of 256 and
+the port discards. VPP's dpdk plugin asks every port for scattered
+receive unless `no-multi-seg` is set; with it the mlx5 PMD's receive
+is its scalar path (`rx burst mode: Scalar`) with a multi-segment
+descriptor a packet. With `no-multi-seg` (`Vector SSE`) the same box
+held 11.25, 20.5, 35.5 and 45 Gb/s each way with one, two, four and
+eight workers and no loss, against 9.96, 19.8, 29.5 and 35.9, and
+levelled at 27.6 million packets a second through the card with its
+workers' vectors at 40 to 56: the PCIe 3.0 slot. The PMD's
+multi-packet receive queue with scatter left on changed nothing.
+Making single-segment receive the product's is #699.
 
 **The box's counters, without disturbing it.** vpp_prometheus_export
 reads the statistics segment, which nobody locks. `show runtime`
@@ -237,18 +289,26 @@ Measured on the same node, rebooted for it (2026-12-15):
   seconds, the eight workers' CPUs gave 0.19 ms in total to anything
   that was not VPP.
 
-`osvbng install` therefore writes all three (ADR 0098's amendment).
+`osvbng install` therefore writes all three (ADR 0098's amendment),
+and since ADR 0113 `osvbng host prepare` writes them on any host.
 The probes' latency in both runs averaged 6 to 7 microseconds with a
-maximum of 4.1 to 4.4 ms while the box's CPUs were clean; the
-generator's node was not isolated and is the suspect, not proven.
-The lab nodes keep their own command line, so the suite keeps
-`node.sh`.
+maximum of 4.1 to 4.4 ms while the scheduler gave the box's CPUs to
+nothing else. That was device interrupts on the workers' CPUs: with
+them moved to the host's CPUs the maximum is about 1 ms
+(research/host-preparation.md, "Measured"), and the command sets
+`irqaffinity=` too. The lab nodes keep their own command line, so
+the suite keeps `node.sh` there and skips it with `-v prepare:no` on
+a host the command prepared.
 
 **Figures** are in osvbng docs/hardware/throughput.md, written from
-the result files: with eight workers the box held all the generator
-could offer, 38.5 Gb/s of the mix each way with none lost; one worker
-forwards about 8 million packets a second within half a percent of
-loss at 277 clocks a packet, and two forward twice that.
+the result files, and were re-measured on 2026-12-16 with flow
+control off: no loss at 9.96, 19.8, 29.5, 32.3 and 35.9 Gb/s of the
+mix each way with one, two, four, six and eight workers; half an
+hour at 30 Gb/s each way with none lost; 65,000 subscribers, the
+configuration's whole pool, bound at 230 a second and held at 30
+Gb/s; subscribers coming and going at a hundred a second cost the
+box nothing at 10 and 20 Gb/s, and at 30 the generator's software
+mode is the limit.
 
 **Found in the product on the way**, each fixed in its own PR:
 osvbng #690 (a user plane with two ConnectX ports could not start),
@@ -275,5 +335,10 @@ without its statistics socket).
 PPPoE and L2TP bring-up for TRex, each its own issue from its RFCs;
 IPv6; the check of TRex's subscriber against BNG Blaster's (LOAD-16);
 a release's report set beside the last release's (LOAD-19's second
-half); a generator that offers more than 37.5 Gb/s of the mix each
-way, which this box with eight workers held without loss.
+half); single-segment receive as the product's (#699); subscribers
+coming and going at 30 Gb/s and over, which needs a generator that
+answers DHCP beside the load in its hardware mode; a population past
+65,000, which needs a larger pool in the suite's configuration; the
+search across tens of thousands of subscribers, where TRex offers
+about 96.5 percent of the rate asked through the 5,000 streams such a
+population takes and the search refuses a rate not kept.

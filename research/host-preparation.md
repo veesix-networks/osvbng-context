@@ -81,10 +81,10 @@ first, and taken only where it changes loss, latency or throughput.
 | HOST-2 | The same CPUs are adaptive-tick (`nohz_full=`); one CPU at least stays outside the list and the boot CPU is never in it: CPU 0 is left out of the isolated list whoever names it, and a plan of CPU 0 alone is refused | no_hz.rst "Omit Scheduling-Clock Ticks For CPUs With Only One Runnable Task"; kernel-parameters nohz_full; dpdk enable-func note on core 0 | open | - |
 | HOST-3 | The same CPUs have their RCU callbacks offloaded (`rcu_nocbs=`), written beside `nohz_full=` although that implies it, for a kernel built without CONFIG_NO_HZ_FULL | no_hz.rst "RCU Implications"; kernel-parameters rcu_nocbs | open | - |
 | HOST-4 | Device interrupts are kept off those CPUs: the default affinity is the host's CPUs (`irqaffinity=`), managed interrupts by `isolcpus=managed_irq`, and irqbalance where it runs is told the same | kernel-parameters irqaffinity, isolcpus managed_irq; irq-affinity.rst; dpdk enable-func | open | - |
-| HOST-5 | Unbound kernel work is kept to the host's CPUs (`workqueue.unbound_cpus=`) | kernel-parameters workqueue.unbound_cpus, isolcpus nohz note | open | - |
+| HOST-5 | Unbound kernel work is kept to the host's CPUs (`workqueue.unbound_cpus=`) | kernel-parameters workqueue.unbound_cpus, isolcpus nohz note | n/a | Measured: a kernel booted with HOST-1 and HOST-2 already restricts its unbound work queues to the other CPUs ("Measured") |
 | HOST-6 | The hyperthread sibling of an isolated CPU is isolated with it, whether or not a worker runs there | measured (design/load.md); the example installer | open | - |
 | HOST-7 | Hugepages for the dataplane are reserved at boot, of the size and count asked for | kernel-parameters hugepagesz, hugepages; dpdk sys-reqs | open | - |
-| HOST-8 | Transparent hugepages, NUMA balancing and the watchdogs are set only as "Measured" below says | Brandon, 2026-12-15 | open | - |
+| HOST-8 | Transparent hugepages, NUMA balancing and the watchdogs are set only as "Measured" below says | Brandon, 2026-12-15 | n/a | Measured and none taken: no effect on what was taken from the workers, the delay or the loss ("Measured") |
 | HOST-9 | A hypervisor host isolates the guest's CPUs as HOST-1 to HOST-6, and the guest is defined with one vCPU pinned to each, the emulator's threads on the host's CPUs, its memory from hugepages of the NIC's NUMA node, locked | libvirt CPU Tuning, Memory Backing, NUMA Node Tuning | open | - |
 | HOST-10 | A Kubernetes node is prepared as HOST-1 to HOST-7 with the kubelet's reserved CPUs the host's own, so the exclusive CPUs it grants are the isolated ones | kubernetes cpu-management-policies, static policy and reservedSystemCPUs | open | - |
 | HOST-11 | Preparing is idempotent: run again it changes nothing and says so; it never reboots the host, it says a reboot is needed while the booted command line is not the one written | ADR 0098 point 9 (INS-4) | open | - |
@@ -155,19 +155,44 @@ alone leaves a spinning CPU held off for 4.0 ms every 61 seconds;
 with `nohz_full` and `rcu_nocbs` no gap over 0.36 ms, and five
 minutes of the mix at 10 Gb/s each way lost nothing twice.
 
-The rest, each against that boot as the baseline:
+The rest, 2026-12-16, on the node booted by `osvbng host prepare
+--cpus 1-13` (the three parameters on 1-13 and their siblings 29-41),
+the mix at 30 Gb/s each way for 150 seconds, flow control off. Each
+setting was put on top of the ones before it. "Taken from the
+workers" is the time anything but a worker ran on the eight workers'
+CPUs in 100 of those seconds, from the kernel's `sched_switch` trace;
+the interrupts are `/proc/interrupts` on those CPUs over the same 100
+seconds; the delay is the probes' longest:
 
-| Setting | As the node boots | Changed to | Zero-loss throughput | Latency, average and maximum | Taken |
-| --- | --- | --- | --- | --- | --- |
-| interrupts aimed at the CPUs (`irqaffinity=`, `isolcpus=managed_irq`, irqbalance) | every CPU | the host's CPUs | to measure | to measure | open |
-| transparent hugepages | always | never | to measure | to measure | open |
-| `kernel.numa_balancing` | 1 | 0 | to measure | to measure | open |
-| the NMI watchdog | on | off | to measure | to measure | open |
-| unbound work queues (`workqueue.unbound_cpus=`) | every CPU | the host's CPUs | to measure | to measure | open |
+| Setting | As the node boots | Changed to | Taken from the workers | Interrupts | Longest delay | Lost | Taken |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| nothing more, twice | - | - | 0.31 and 0.14 ms | 27,156 and 27,170 | 4.0 and 4.3 ms | 0, and 1,517 of 1.46 billion | - |
+| device interrupts (`/proc/irq/*/smp_affinity_list`; 203 moved, 2 refused as the kernel's own) | every CPU | the host's CPUs | 0.06 ms | 2,453 | 0.95 ms | 11,405 | yes: `irqaffinity=` and `isolcpus=managed_irq` |
+| `kernel.numa_balancing` | 1 | 0 | 0.00 ms | 2,394 | 0.84 ms | 0 | no |
+| the NMI watchdog | on | off | 0.07 ms | 2,383 | 1.16 ms | 0 | no |
+| unbound work queues | already the host's CPUs (`fffc00,1fffc001`) | - | 0.02 ms | 2,401 | 1.09 ms | 0 | n/a: the kernel does it for CPUs booted this way |
+| transparent hugepages | always | never, the user plane restarted | 0.20 ms | 2,426 | 1.13 ms | 0 | no |
 
-Until a row is measured its setting is not written and not checked
-(HOST-4, HOST-5 and HOST-8 stay open). CPU frequency is not in the
-table: the lab node's firmware keeps it and the kernel offers no
+Read: moving the interrupts is the one change with an effect, eleven
+times fewer on the workers' CPUs and the longest delay from 4 ms to 1.
+Nothing else moved a figure beyond the spread between runs. The
+scheduler's trace shows next to nothing taken from the workers in any
+row, so what the interrupts cost was in interrupt context, which that
+trace does not see. Two runs of the seven lost frames, one before the
+interrupts were moved and one straight after. That was the rig, not
+the host: its sampler asked the ports for their counters every second
+(`ethtool -S`), and the query itself cost frames now and then
+(design/load.md). With it asked only between trials, half an hour at
+30 Gb/s each way on the finished command line lost nothing.
+
+Also tried on that boot and not taken: `kernel.timer_migration=0`,
+which the suite's runtime preparation sets on a node that is not
+booted this way. On a prepared host it made the longest delay worse
+(0.5 and 4.8 ms against 0.17), so the command leaves it alone.
+
+HOST-4 is therefore taken, HOST-5 is the kernel's own doing, and the
+rest of HOST-8 is measured and left alone. CPU frequency is not in
+the table: the lab node's firmware keeps it and the kernel offers no
 governor there.
 
 Found while measuring, and not a kernel setting: Ethernet flow

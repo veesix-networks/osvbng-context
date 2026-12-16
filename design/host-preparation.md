@@ -17,8 +17,10 @@ in a test.
   plan's and the hyperthreads sharing their cores
   (`topology/thread_siblings_list`), less CPU 0.
 - `Host.Params(plan)`: the kernel command line, in the order written:
-  `isolcpus=`, `nohz_full=` and `rcu_nocbs=` on the isolated list,
-  the hugepage parameters, `intel_iommu=on iommu=pt` for vfio-pci.
+  `isolcpus=managed_irq,domain,`, `nohz_full=` and `rcu_nocbs=` on
+  the isolated list, `irqaffinity=` on every other CPU the kernel
+  says is present (HOST-4), the hugepage parameters, `intel_iommu=on
+  iommu=pt` for vfio-pci.
 - `Host.Booted(params)`: which of them the running kernel was not
   started with (`/proc/cmdline`), which is when a reboot is needed.
 - `Host.Check(cpus)`: the findings for the CPUs that poll.
@@ -29,6 +31,12 @@ in a test.
 | `cpus-not-adaptive-tick` | `/sys/devices/system/cpu/nohz_full` | the kernel's periodic work runs on them: the 4 ms stalls of design/load.md |
 | `rcu-callbacks-on-cpus` | `nohz_full`, and `rcu_nocbs=` on `/proc/cmdline` | the CPUs run their own RCU callbacks |
 | `siblings-not-isolated` | `thread_siblings_list` against `isolated` | a hyperthread on a worker's core is the host's to use |
+| `interrupts-on-cpus` | `/proc/irq/default_smp_affinity` | device interrupts are placed on the CPUs by default |
+
+The interrupts' finding reads the kernel's default and not each
+interrupt: some are bound to a CPU by what they are (an IOMMU's fault
+interrupt a unit) and never fire, and the rest move as devices come
+and go.
 
 A code is never renamed; a new condition is a new code (ADR 0113,
 consequences). A setting of research/host-preparation.md's
@@ -99,7 +107,7 @@ docs/hardware/index.md and throughput.md point to it.
 
 | Id | Where | Proof |
 | --- | --- | --- |
-| HOST-1, HOST-2, HOST-3, HOST-6, HOST-7 | hostprep `Isolated`, `Params` | `TestParamsIsolateThePlansCPUsWithTheirSiblings`, `TestCPUZeroIsNeverIsolated`; tests/56 "After The Reboot The Installer Asked For The Box Is Up By Itself" |
+| HOST-1, HOST-2, HOST-3, HOST-4, HOST-6, HOST-7 | hostprep `Isolated`, `Params`, `interruptible` | `TestParamsIsolateThePlansCPUsWithTheirSiblings`, `TestCPUZeroIsNeverIsolated`, `TestTheDefaultInterruptAffinityIsReadAcrossItsWords`; tests/56 "After The Reboot The Installer Asked For The Box Is Up By Itself" |
 | HOST-9 | hostprep `guestStanza` | `TestPrepareForAGuestPrintsItsPinning` |
 | HOST-11 | hostprep `Env.Write`, `Booted` | `TestPrepareWritesOnceAndSaysWhenToReboot` |
 | HOST-12 | hostprep `prepare` | `TestPrepareWritesNothingWithoutGRUB` |
@@ -109,7 +117,5 @@ docs/hardware/index.md and throughput.md point to it.
 
 ## Not built yet
 
-- HOST-4, HOST-5, HOST-8: the settings of the "Measured" table, each
-  waiting for its row.
 - HOST-10's proof: a k3s node prepared by the command with a user
   plane pinned to the isolated CPUs.
