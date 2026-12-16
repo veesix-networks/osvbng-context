@@ -317,6 +317,72 @@ ADR 0052's amendment), #692 (a restarted user plane launched VPP
 again beside one still bringing its ports up, and the survivor ran
 without its statistics socket).
 
+## Corrections of 2026-12-16
+
+**One stream for every subscriber.** The streams were first one a
+run of subscribers whose MAC and address rose together. A box that
+has just started answers a thousand DISCOVERs out of order, and one
+run made 864 streams a direction where another made 237: TRex then
+offered 93 percent of the rate asked, in bursts, and a clean box read
+as one losing a hundred frames a second. A stream now carries lists,
+one entry a subscriber, that the field engine steps together
+(`value_list`, `op inc`, not split across cores), 16,000 subscribers
+a stream to stay inside TRex's request size. Three streams a
+direction for a thousand subscribers, fifteen for 65,000, the rate
+asked kept exactly, and the 65,000 case clean at 10 and 20 Gb/s.
+
+**Frames of 1518 octets** are a profile of their own
+(`specs/large.json`): none lost at 30, 40 and 45 Gb/s each way, 13
+percent at 50, where both ports of one card meet what a PCIe 3.0 x16
+slot carries. The first run of it found osvbng #713: the default
+buffer pool had no room for the transmit rings, ran dry when transmit
+backed up, and left five workers of eight receiving nothing until VPP
+restarted.
+
+## Steady load with BNG Blaster (ADR 0116, osvbng #711)
+
+tests/67-load-steady is the box of tests/66 with BNG Blaster on the
+peer node in place of TRex, built from source with its DPDK I/O mode
+(`veesixnetworks/bngblaster:<version>-dpdk`), three transmit and
+three receive threads a port on the generator's isolated CPUs. A
+case a protocol: a thousand subscribers come up, the mix runs on
+every one in both directions for five minutes, and the case passes
+when every session established, every flow was verified, no flow lost
+a packet, the generator sent what was asked, and neither node's ports
+discarded a frame. `tests/lib/load/blaster.sh` is the run and
+`blaster_config.py` the configuration of each case.
+
+| Case | Rate each way | What it is |
+| --- | --- | --- |
+| IPoE | 15 Gb/s | DHCPv4, one tag |
+| PPPoE | 5 Gb/s | two tags, CHAP, IPCP |
+| IPv6 of IPoE | 15 Gb/s | DHCPv6 address and delegated prefix, streams to both |
+| IPv6 of PPPoE | 5 Gb/s | SLAAC address and DHCPv6 prefix inside PPP |
+| The box as LAC | 5 Gb/s | PPPoE tunnelled to four LNSs the generator is |
+| The box as LNS | 5 Gb/s | the calls of four LACs the generator is, all on the core port |
+
+What the generator set, measured before the rates were chosen:
+
+- It holds 6.2 million packets a second each way with none lost for a
+  minute and about 8 million at most; past that its own receive
+  threads drop. Over five minutes at 6.2 million one port of it
+  discarded 753 frames of 1.9 billion, which is why IPoE runs at 15.
+- A PPPoE case runs inside what one worker carries: no card of the
+  lab hashes inside PPPoE, so the upstream half arrives on one queue.
+- Its shortest stream packet is 76 octets, so the mix's 64 octet
+  frame is a 94 octet one here.
+- Its DPDK port stays at the driver's default MTU, a frame of 1522
+  octets on a ConnectX port: behind two tags the largest packet it
+  sends is four octets short of the protocol's (osvbng #712 is the
+  box's own half of this).
+- It sends upstream for two seconds into sessions it has released;
+  the run stops traffic before it ends the test.
+
+What the suite found on its first day: osvbng #715, a peer's ZLB
+padded by the card dropped as malformed, each LAC tunnel standing
+still at its window of 64; and osvbng #712, a ConnectX port's frame
+limit of one tag.
+
 ## Ledger mapping
 
 | Id | Where | Proof |
@@ -332,13 +398,12 @@ without its statistics socket).
 
 ## Not built yet
 
-PPPoE and L2TP bring-up for TRex, each its own issue from its RFCs;
-IPv6; the check of TRex's subscriber against BNG Blaster's (LOAD-16);
-a release's report set beside the last release's (LOAD-19's second
-half); single-segment receive as the product's (#699); subscribers
+PPPoE on TRex, whose client is written and not yet run on the rig
+(osvbng #710); the limits of L2TP and IPv6, which ADR 0116 leaves
+unmeasured; the check of TRex's subscriber against BNG Blaster's
+(LOAD-16); a release's report set beside the last release's (LOAD-19's
+second half) and the load leg of the release cycle (ADR 0116 points 2
+and 3); single-segment receive as the product's (#699); subscribers
 coming and going at 30 Gb/s and over, which needs a generator that
 answers DHCP beside the load in its hardware mode; a population past
-65,000, which needs a larger pool in the suite's configuration; the
-search across tens of thousands of subscribers, where TRex offers
-about 96.5 percent of the rate asked through the 5,000 streams such a
-population takes and the search refuses a rate not kept.
+65,000, which needs a larger pool in the suite's configuration.
