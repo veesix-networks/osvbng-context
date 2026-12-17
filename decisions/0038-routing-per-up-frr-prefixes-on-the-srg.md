@@ -2,7 +2,10 @@
 
 - Status: Accepted (2026-10-19, Brandon, grilled in four rounds of
   fifteen questions on research/routing.md; every recommendation
-  taken)
+  taken); amended by ADR 0117 (point 2: the FRR in the UP image is
+  osvbng's own build) and ADR 0118 (point 4: a group with its
+  subscriber-route setting on accepts an uncovered address or framed
+  route and hands it to FRR)
 - Date: 2026-10-19
 - Deciders: Brandon
 
