@@ -38,11 +38,11 @@ is not told and has nothing to set.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| PFC-1 | A port of a user plane neither sends nor obeys pause frames unless the operator asks for it | Brandon, 2026-12-16 | open | - |
-| PFC-2 | Flow control is a setting of the port, changed live | Brandon, 2026-12-16; pmd-flow-control-defaults (mlx5: the kernel interface's, set by ioctl at any time) | open | - |
-| PFC-3 | A port whose flow control this user plane cannot set is refused when it is asked for on, by name, and is left alone when it is not | rule 8a; pmd-flow-control-defaults (ixgbe, i40e: off, and VPP offers no call) | open | - |
-| PFC-4 | A kernel interface that has no pause parameters (a veth) is not a failure when flow control is off | measured (ethtool on a veth: Operation not supported) | open | - |
-| PFC-5 | The load suite holds the box to it: a run on a box whose ports have flow control on is not valid | design/load.md | open | - |
+| PFC-1 | A port of a user plane neither sends nor obeys pause frames unless the operator asks for it | Brandon, 2026-12-16 | done | TestPortFlowControlIsOffUnlessSet, TestAPortsFlowControlIsSetOnItsKernelInterfaces; tests/49-box-compose "The ConnectX Port Sends And Obeys Pause Frames Before The UP Takes It", "The UP Turned Flow Control Off On The Port It Took, And A Leaf Turns It On" |
+| PFC-2 | Flow control is a setting of the port, changed live | Brandon, 2026-12-16; pmd-flow-control-defaults (mlx5: the kernel interface's, set by ioctl at any time) | done | TestThePortEntityCarriesFlowControl, TestSetPause; tests/49-box-compose "The UP Turned Flow Control Off On The Port It Took, And A Leaf Turns It On" |
+| PFC-3 | A port whose flow control this user plane cannot set is refused when it is asked for on, by name, and is left alone when it is not | rule 8a; pmd-flow-control-defaults (ixgbe, i40e: off, and VPP offers no call) | done | TestFlowControlThatCannotBeSet |
+| PFC-4 | A kernel interface that has no pause parameters (a veth) is not a failure when flow control is off | measured (ethtool on a veth: Operation not supported) | done | TestFlowControlThatCannotBeSet, TestSetPause |
+| PFC-5 | The load suite holds the box to it: a run on a box whose ports have flow control on is not valid | design/load.md | done | tests/66-load-mlx5 every case (merge.py refuses a run whose box ports have it on; the rig no longer turns the box's off): measured 2026-12-17 with pause set on both ports before the box started, off once the user plane took them, the run valid |
 
 ## Options the spec leaves open, and the choice
 
