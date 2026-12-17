@@ -5,7 +5,15 @@ Written before implementation, per ADR 0024.
 - Issue: none yet; osvbng #585 (a session's own routes advertised from
   the user plane that holds it) is the first feature that needs it
 - Phase 1 step or work package: routing, after M2
-- Feeds ADRs: a new one, superseding ADR 0038 points 2 and 8 in part
+- Feeds ADRs: 0117 and 0118
+
+Outcome of the grilling (2026-12-17): the build is decided as proposed
+but starts with no patch, only `--enable-realms` (ADR 0117). Option
+2(a) below, a ZAPI client with a new route type, was not taken: the
+agent writes subscriber routes into the VRF's kernel table and the
+operator redistributes kernel routes, with the realm as the tag (ADR
+0118). Tracking (option 5) is later work with its own note. The rest
+of this note stands as the reading it records.
 
 ## Question
 
