@@ -165,16 +165,16 @@ lab with IS-IS proves or disproves the reading.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| OFR-1 | The user plane advertises a subscriber's prefixes so that they attract traffic to the user plane active for the session | TR-459 R-135 | open | - |
-| OFR-2 | What a user plane advertises for a group follows the group's state, active or backup, by the policy installed for both states, without waiting for the CP | TR-459 sec 4.4.7, 4.4.10 | open | - |
-| OFR-3 | A Framed-Route is a destination prefix, a gateway and one or more metrics; a gateway of 0.0.0.0 SHOULD be read as the user's address | rfc2865 sec 5.22 | open | - |
-| OFR-4 | A Framed-IPv6-Route is read the same way for IPv6 | rfc3162 sec 2.5 | open | - |
-| OFR-5 | A session in a VRF has its routes advertised as VPN routes with the instance's RD and RT | rfc4364 | open | - |
-| OFR-6 | A subscriber route reaches the routing stack as its own class, with its tag and distance, and is never installed into the kernel | this note, "Subscriber routes" | open | - |
+| OFR-1 | The user plane advertises a subscriber's prefixes so that they attract traffic to the user plane active for the session | TR-459 R-135 | done | osvbng #585: `contract.SubscriberRoutes`, `internal/routing/frr/subroutes.go`; TestSubscriberRoutesOfASession; tests/13 "The Core Learns The Framed Route From The Active Member With The Tag's Local Preference", tests/43 "Each Member Advertises The Address Of Every Session It Is Active For" |
+| OFR-2 | What a user plane advertises for a group follows the group's state, active or backup, by the policy installed for both states, without waiting for the CP | TR-459 sec 4.4.7, 4.4.10 | done | osvbng #585, the active member only (ADR 0118 point 7 as amended): `wantedSubscriberRoutes`; TestSubscriberRouteKernelWrite; tests/13 "The Subscriber Routes Move To The New Active And Back", tests/48 "The LNS Call's Address Follows srg-lns To Each Member" |
+| OFR-3 | A Framed-Route is a destination prefix, a gateway and one or more metrics; a gateway of 0.0.0.0 SHOULD be read as the user's address | rfc2865 sec 5.22 | done | `framedRoute`, `framedMetrics`; TestFramedRouteParsing, TestFramedRouteMetrics |
+| OFR-4 | A Framed-IPv6-Route is read the same way for IPv6 | rfc3162 sec 2.5 | done | `framedRoute6`, `framedMetrics`; TestFramedIPv6RouteParsing, TestFramedRouteMetrics; tests/25 "Each Session's Addresses Are VPN Routes From The Active Member" (the /128 and the delegated prefix) |
+| OFR-5 | A session in a VRF has its routes advertised as VPN routes with the instance's RD and RT | rfc4364 | done | the VRF's kernel table and the instance's `export vpn`; TestSubscriberRouteKernelWrite; tests/25 "Each Session's Addresses Are VPN Routes From The Active Member" |
+| OFR-6 | A subscriber route reaches the routing stack as its own class, with its tag and distance, and is never installed into the kernel | this note, "Subscriber routes" | done | as ADR 0118 chose: a kernel route of protocol 230 with the tag as its realm, a carrier linux-cp leaves out of VPP (osvbng-vpp patch 0010), the distance not carried (FR-15); TestSubscriberRouteKernelWrite; tests/13 "With Subscriber Routes The Uncovered Framed Route Is Admitted", "The Active Member Hands The Session's Routes To FRR With The Tag" |
 | OFR-7 | Tracking a routing adjacency or BFD session is an extension beyond TR-459's logical-port tracking, documented and advertised as a capability | rule 3; TR-459 sec 4.4.10 | open | - |
 | OFR-8 | BGP peer state is read from BMP Peer Up and Peer Down Notifications | rfc7854 sec 4.9, 4.10 | open | - |
 | OFR-9 | IS-IS PDUs reach FRR on every port IS-IS runs on | VPP lcp.api lcp_osi_proto_enable | open | - |
-| OFR-10 | The FRR every image and package ships is built from a pinned release and a patch queue, and runs unpatched where no patch applies | ADR 0012 by analogy | open | - |
+| OFR-10 | The FRR every image and package ships is built from a pinned release and a patch queue, and runs unpatched where no patch applies | ADR 0012 by analogy | done | osvbng-frr, osvbng #728; tests/12 and tests/25 on the build |
 
 ## Options the sources leave open, and the choice
 
