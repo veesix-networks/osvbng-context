@@ -1,0 +1,141 @@
+# A dataplane restart that is not an interface event
+
+Living design for ADR 0120, built from
+research/dataplane-restart-without-interface-loss.md (ledger DRI-1 to
+DRI-11). It lands in the order of the last section; each step extends
+this document with what it closes.
+
+## The pieces
+
+| Piece | Where | Ledger | State |
+| --- | --- | --- | --- |
+| The relaunch started by the exit: a pidfd on the attached VPP, the launch's end from the API socket appearing, no wait before a first retry | osvbng `internal/dataplane/vpp/exitwatch.go`, `driver.go` Run, `launch.go` launchVPP; `internal/agent/retry.go` | DRI-3, DRI-11 | done |
+| The kernel read once the restore has ended, starting at once | osvbng-vpp patches 0011, 0012, 0015; osvbng `internal/agent/agent.go` resyncKernelRoutes | DRI-6, DRI-11 | done |
+| One LDP capability from the first hello to the last | osvbng `internal/routing/frr/render.go` renderLdp | DRI-9 | done |
+| Persistent mirror taps, a pair that attaches to an existing device, no state written to it until the interface is as the mirror asks | osvbng-vpp, two patches to linux-cp | DRI-1, ADR 0120 points 1, 9, 10 | open |
+| The carrier holder | osvbng `internal/dataplane/vpp` beside mirror.go | DRI-2 | open |
+| A failed relaunch said by the member, and its groups free to leave | osvbng agent and driver; the CP's existing promotion | DRI-7, DRI-8 | open |
+| Devices removed on purpose | osvbng `internal/dataplane/vpp` mirror reconcile, the UP's stop | ADR 0120 point 11 | open |
+| The lab case that measures the seconds | osvbng tests/25-l3vpn and tests/12-routing | DRI-10 | open |
+
+## What a restart costs today, after the first two pieces
+
+tests/25-l3vpn, VPP killed on a member, the member's own logs:
+
+| Step | Started by | After the kill |
+| --- | --- | --- |
+| The exit is known | the pidfd | 0.26 to 0.28 s, nearly all of it the `docker exec` that delivers the kill |
+| `vpp launched` | the exit | 0.4 ms after it |
+| The API socket is bound, the punt attached, adoption done | the socket appearing | about 0.2 s after the launch |
+| The mirror restored (22 entities) | adoption ending | 0.70 to 0.75 s |
+| The kernel's routes read | the restore ending | 7 ms after the request |
+
+Before: 3.73 s to `vpp launched`, 4.16 s to the restore, 2.0 s more to
+the first dump. What remains after the restore is the routing stack
+recovering its interfaces, which is the rest of this design.
+
+## The audit of indexes (DRI-4, DRI-5)
+
+The question (Brandon, 2026-12-18): with the kernel side kept, can a
+subscriber or a route be programmed against an index of the life
+before. Read on osvbng main at the commit of this document:
+
+**The driver keeps nothing of a life.** `Driver.Run` empties the
+circuit registry on every new attachment before anything resolves
+against it (`circuits.reset`: ports by name and by index, circuits,
+tables, core interfaces, sessions of every protocol, NAT, the
+observed interfaces), then the groups, the three group gates and
+bng_l2tp's handles, and rebuilds from what the dataplane itself
+reports (adoption, ADR 0022). A new VPP reports nothing, so every
+handle used afterwards was returned by this VPP. What is not reset is
+keyed by name and holds no index: the launch settings, the desired
+aggregation, the frames held for an L2TP entity (by entity id), each
+port's link (by role, rewritten at adoption). `aggs` holds member
+indexes and is rebuilt when the aggregated ports are made.
+
+**The restore never guesses.** The agent applies its mirror in passes
+and repeats over what was refused until a pass makes no progress
+(`Agent.restore`). A session whose circuit is not there, a circuit
+whose lender is not, is refused by the driver, which resolves the
+name at its own edge (rule 5) and has no entry to resolve; the entity
+waits in `pending`. Nothing is applied against a remembered value
+because none is remembered.
+
+**The Go side keeps no kernel ifindex.** Every use in
+`internal/kernelnet` is a lookup by name at the moment of use
+(`LinkByName`, then the route or address written with the index just
+read). The sessions' kernel routes (ADR 0118) are withdrawn on a new
+epoch and written again as the sessions are restored, by device name.
+
+**linux-cp's maps are the new process's.** The pair database (host
+ifindex to interface) starts empty in a new VPP and is filled as the
+pairs are made. With persistent taps the kernel's ifindex for a name
+is the same as before and the pair's indexes are new, which is the
+ordinary case for linux-cp: it never held the old ones.
+
+**What the kept kernel changes, and the answer:**
+
+- A route notification that arrives after a pair exists and before
+  the restore has ended is handled against the tables of that
+  instant. The synchronization after the restore sweeps what it added
+  wrongly and adds what it could not (DRI-6); patch 0012 keeps a pair
+  made meanwhile from opening a second socket.
+- The kernel's neighbours survive. linux-cp mirrors them at the
+  synchronization against the new pair; a neighbour that changed
+  while VPP was away is the kernel's to have learned, since the tap's
+  queue was held and frames for it were dropped, not answered.
+- The sessions' kernel routes: today they die with the tap and are
+  written again. Kept, the withdrawal on a new epoch is what removes
+  them, so a session that is not restored leaves no route behind. The
+  case for it: a session deleted at the CP while VPP was away has no
+  kernel route after the restore.
+
+**Not yet read**, and read before the tap patch merges: bng_ipoe,
+bng_pppoe and bng_l2tp for anything they take from linux-cp's pair of
+an interface (a host ifindex, a tap's index) and keep; the VXLAN and
+EVPN paths in `internal/kernelnet/evpn.go`, which hold a bridge and a
+VXLAN device of their own that already outlive VPP.
+
+## The product's timers left on a recovery path (DRI-11)
+
+Found by reading every ticker, sleep and timer in the user plane's
+agent, routing driver and VPP driver. Each is either an event that is
+missing or a backoff that has to say what it protects (rule 15):
+
+| Where | What it times | Verdict |
+| --- | --- | --- |
+| `agent.Retry` backoff | the second and later relaunch in a row | a backoff on a failing loop; never before a first attempt |
+| `launchTimeout` | giving up on a VPP that never binds its socket | a give-up bound, not on the path of a restart that works |
+| `livenessInterval`, 3 s | a VPP whose pid is unknown, a region replaced | no event exists; not how a death is found any more |
+| `waitExit`, 50 ms poll | the operator's restart waiting for the pid to be reaped | the operator's own action; a pidfd does not say reaped |
+| `Agent.RetryInterval`, 2 s | entities the restore's passes left pending | **to fix**: a pending entity is retried when what it waits for exists, an event the driver has |
+| `frr` `daemonsEvery`, `readGap` | reading the protocols' neighbours, which ends a member's NOT_READY | **to read**: whether a member's return to READY after a restart waits on a period |
+| linux-cp `sync_attempt_delay_ms`, `sync_batch_delay_ms` | a synchronization after a socket error | the error's storm; not on a requested one (patch 0015) |
+| `lacpTickInterval`, 1 s | a partner that stops answering on a link that stays up | LACP's own state, read; the link's event is acted on at once |
+| `kernelnet` `WatchRetry` | subscribing to netlink again after it failed | a backoff on a failing loop |
+
+## The lab case (DRI-10)
+
+One case in tests/25-l3vpn and one in tests/12-routing, the suites'
+ordinary protocol timers: VPP is killed on the active member under a
+flow from the PE to a subscriber, and the case reads the member's
+logs, the P's and the PE's for the time of every step above and of
+every routing event. It fails when a neighbour, an LDP session or a
+BGP session of the member changes state, when a route of the member
+leaves the PE, and when the flow's loss is longer than the time from
+the kill to the restore plus the synchronization. The bound is read
+from the run's own timestamps, not written as a number of seconds.
+
+## Order
+
+1. The rest of the audit above, and the two timers marked to fix and
+   to read.
+2. The linux-cp patches: persistent taps and attach; no state written
+   to an attached device before the interface is as the mirror asks;
+   the MAC kept (ADR 0120 points 1, 9, 10). Proven first on the
+   experiments of the research note, then on tests/25.
+3. The holder in the agent (point 2), with the lab case of DRI-10.
+4. A failed relaunch said by the member (point 7): a launch that
+   fails and a VPP that dies in its restore, on one box and on a pair.
+5. Removal on purpose (point 11) and the suite's check that no device
+   is left without a mirror.

@@ -130,7 +130,7 @@ operator's choice of timers and the agent's speed.
 | --- | --- | --- | --- | --- |
 | DRI-1 | A dataplane restart deletes no kernel interface of the user plane: every mirror keeps its name, its ifindex, its addresses and the routes through it | this note, experiment 1 | open | - |
 | DRI-2 | While the dataplane is away the mirrors keep their carrier, so the routing stack is told of no interface event | this note, experiment 2 | open | - |
-| DRI-3 | The agent relaunches the dataplane when its process exits, at once: no probe has to time out first and no backoff is slept for a first failure | this note, the agent's rows | open | - |
+| DRI-3 | The agent relaunches the dataplane when its process exits, at once: no probe has to time out first and no backoff is slept for a first failure | this note, the agent's rows | done | TestAVPPThatDiesEndsTheAttachmentAtOnce, TestProcessGoneClosesWhenTheProcessEnds, TestFileAppearsClosesWhenTheFileIsMade, TestRetryBacksOffDoublesAndResetsAfterAHealthyRun; observed on tests/25-l3vpn: `vpp launched` 0.4 ms after `vpp ended`, 3.73 s before (design/dataplane-restart.md) |
 | DRI-4 | A new dataplane life resolves every handle it programs from names, never from a value of the life before: a sw_if_index, a pool or vec index, a tap's VPP-side index and a fib index are all new, and only the kernel's ifindex is the same | osvbng rule 5; Brandon, 2026-12-18 | open | - |
 | DRI-5 | No subscriber or session is programmed in the new life before the interface, circuit and table it names exist there; an entity whose dependency is missing waits and is not applied against a guess | osvbng rule 5; Brandon, 2026-12-18 | open | - |
 | DRI-6 | The kernel's routes are read by the new dataplane only once every mirror pair and table is back (osvbng-vpp patch 0011), so a route that names a surviving ifindex resolves to the pair of this life | osvbng #736; this note | open | - |
@@ -265,3 +265,7 @@ decisions of "What survival changes", the design section with the
 ledger mapped to code and to a lab case that measures the seconds
 (DRI-10), and only then code. The audit of DRI-4 and DRI-5 comes
 before the tap change, not after it.
+
+Reviewed 2026-12-18. The decisions are ADR 0120 and the design is
+design/dataplane-restart.md, which carries the audit and the order of
+work.
