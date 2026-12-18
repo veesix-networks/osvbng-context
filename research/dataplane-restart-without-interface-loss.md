@@ -31,6 +31,11 @@ VPP is actually away?
   tap arguments), `lcp_nl.c`.
 - FRR 10.7.1: `ldpd/hello.c`, `ldpd/neighbor.c`; ospfd's `show ip ospf`.
 - osvbng: `internal/agent/retry.go`, `internal/dataplane/vpp/launch.go`.
+- `research/up-dataplane-restart.md` (ledger DPR, ADR 0049): the
+  operator's restart action and its two-member procedure. It settles
+  who restarts the dataplane and when; this note is about what the
+  restart, asked for or not, does to the routing stack. ADR 0038 point
+  10: FRR is kept across a dataplane restart.
 
 ## What happens today, second by second
 
@@ -123,16 +128,16 @@ operator's choice of timers and the agent's speed.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| DPR-1 | A dataplane restart deletes no kernel interface of the user plane: every mirror keeps its name, its ifindex, its addresses and the routes through it | this note, experiment 1 | open | - |
-| DPR-2 | While the dataplane is away the mirrors keep their carrier, so the routing stack is told of no interface event | this note, experiment 2 | open | - |
-| DPR-3 | The agent relaunches the dataplane when its process exits, at once: no probe has to time out first and no backoff is slept for a first failure | this note, the agent's rows | open | - |
-| DPR-4 | A new dataplane life resolves every handle it programs from names, never from a value of the life before: a sw_if_index, a pool or vec index, a tap's VPP-side index and a fib index are all new, and only the kernel's ifindex is the same | osvbng rule 5; Brandon, 2026-12-18 | open | - |
-| DPR-5 | No subscriber or session is programmed in the new life before the interface, circuit and table it names exist there; an entity whose dependency is missing waits and is not applied against a guess | osvbng rule 5; Brandon, 2026-12-18 | open | - |
-| DPR-6 | The kernel's routes are read by the new dataplane only once every mirror pair and table is back (osvbng-vpp patch 0011), so a route that names a surviving ifindex resolves to the pair of this life | osvbng #736; this note | open | - |
-| DPR-7 | No prefix is attracted to a dataplane that cannot forward it for longer than the dataplane is away: what the routing stack keeps advertising through the restart is said and bounded, per kind of prefix (a pool, a session's own route, a VPN label) | this note, "What survival changes" | open | - |
-| DPR-8 | Where the operator's liveness timers are shorter than the restart, the protocols fail as configured and the member is left by its group as today; survival is never bought by lengthening a timer | osvbng rule 14 | open | - |
-| DPR-9 | An LSR's hello carries the same capability from its first to its last (rfc7552 6.1.1); a session is never left half-open by the member's own action | rfc7552 sec 6.1.1; rfc5036 sec 2.5 | open | - |
-| DPR-10 | Every second of a restart is measured by a lab case that fails when one appears that nobody put there | osvbng rule 14 | open | - |
+| DRI-1 | A dataplane restart deletes no kernel interface of the user plane: every mirror keeps its name, its ifindex, its addresses and the routes through it | this note, experiment 1 | open | - |
+| DRI-2 | While the dataplane is away the mirrors keep their carrier, so the routing stack is told of no interface event | this note, experiment 2 | open | - |
+| DRI-3 | The agent relaunches the dataplane when its process exits, at once: no probe has to time out first and no backoff is slept for a first failure | this note, the agent's rows | open | - |
+| DRI-4 | A new dataplane life resolves every handle it programs from names, never from a value of the life before: a sw_if_index, a pool or vec index, a tap's VPP-side index and a fib index are all new, and only the kernel's ifindex is the same | osvbng rule 5; Brandon, 2026-12-18 | open | - |
+| DRI-5 | No subscriber or session is programmed in the new life before the interface, circuit and table it names exist there; an entity whose dependency is missing waits and is not applied against a guess | osvbng rule 5; Brandon, 2026-12-18 | open | - |
+| DRI-6 | The kernel's routes are read by the new dataplane only once every mirror pair and table is back (osvbng-vpp patch 0011), so a route that names a surviving ifindex resolves to the pair of this life | osvbng #736; this note | open | - |
+| DRI-7 | No prefix is attracted to a dataplane that cannot forward it for longer than the dataplane is away: what the routing stack keeps advertising through the restart is said and bounded, per kind of prefix (a pool, a session's own route, a VPN label) | this note, "What survival changes" | open | - |
+| DRI-8 | Where the operator's liveness timers are shorter than the restart, the protocols fail as configured and the member is left by its group as today; survival is never bought by lengthening a timer | osvbng rule 14 | open | - |
+| DRI-9 | An LSR's hello carries the same capability from its first to its last (rfc7552 6.1.1); a session is never left half-open by the member's own action | rfc7552 sec 6.1.1; rfc5036 sec 2.5 | open | - |
+| DRI-10 | Every second of a restart is measured by a lab case that fails when one appears that nobody put there | osvbng rule 14 | open | - |
 
 ## Options, and what each costs
 
@@ -171,12 +176,12 @@ detail.
   there is no better path and this is right. For a pair it is wrong
   the moment the gap is longer than a switchover: the group should
   leave. What triggers that, when FRR no longer notices, is the
-  agent's own knowledge that VPP died (DPR-7, DPR-8).
+  agent's own knowledge that VPP died (DRI-7, DRI-8).
 - **Stale kernel state against a new VPP.** The kernel keeps routes and
   neighbours that name ifindexes; the new VPP's pairs get new
   sw_if_indexes and new tap indexes for the same ifindex. linux-cp maps
   by the pair, so a route is right only if it is read after its pair
-  exists (DPR-6). A notification that arrives between a pair's
+  exists (DRI-6). A notification that arrives between a pair's
   creation and the end of the restore is handled against whatever
   exists at that instant; the resync after the restore is what makes
   the end state right, and it has to be shown that nothing read
@@ -190,7 +195,7 @@ detail.
   the agent or the driver kept from the old life and would previously
   have had invalidated by the interface churn has to be found by
   audit: every cache keyed by or holding a VPP index, and every place
-  the kernel's ifindex is compared with a VPP one (DPR-4, DPR-5).
+  the kernel's ifindex is compared with a VPP one (DRI-4, DRI-5).
 - **linux-cp writing back into the kernel.** `lcp-sync` copies VPP's
   admin state, MTU and addresses to the tap. A new VPP creates its
   interface down and brings it up; the 5 ms administrative down seen
@@ -226,7 +231,7 @@ come back after one. Not audited further for this note.
 
 - A second access protocol or transport: untouched, this is below
   them.
-- A non-VPP user plane: the requirement (DPR-1, DPR-2) is on what the
+- A non-VPP user plane: the requirement (DRI-1, DRI-2) is on what the
   routing stack sees, not on taps; a hardware dataplane whose
   interfaces are the kernel's own already meets it.
 - Policy: whether a group leaves a member whose dataplane is away is
@@ -240,5 +245,5 @@ come back after one. Not audited further for this note.
 Reviewed with Brandon, then: the ADR for options 1 and 2 with the
 decisions of "What survival changes", the design section with the
 ledger mapped to code and to a lab case that measures the seconds
-(DPR-10), and only then code. The audit of DPR-4 and DPR-5 comes
+(DRI-10), and only then code. The audit of DRI-4 and DRI-5 comes
 before the tap change, not after it.
