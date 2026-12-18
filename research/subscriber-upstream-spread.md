@@ -52,13 +52,13 @@ the card does spread them nothing is paid for it in software
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| SUS-1 | Upstream frames of subscribers that a port's card did not spread over its queues are carried by more than the worker of the queue they arrived on | Brandon, 2026-12-16; nic-qualification-matrix (PPPoE on every card, two tags on the 82599) | open | - |
-| SUS-2 | Every frame of one session is worked by one worker, whichever path spread it | vpp-dataplane-performance concurrency rules 1 and 4; ADR 0060 point 3 | open | - |
-| SUS-3 | On a port whose card spreads a shape itself, a frame of that shape pays no hand-off and no test that costs a cache line it had not loaded | Brandon, 2026-12-16; rule 4 | open | - |
-| SUS-4 | Which path a port's frames take is the user plane's to find from the card, not a list of card models and not an operator's setting | ADR 0052 (card facts stay out of the model); rule 8a | open | - |
-| SUS-5 | A frame the hand-off cannot place (the owner's frame queue full) is dropped and counted by name, never worked on the wrong worker | ADR 0060 point 3; bng_pppoe_input `HANDOFF_CONGESTION` | open | - |
+| SUS-1 | Upstream frames of subscribers that a port's card did not spread over its queues are carried by more than the worker of the queue they arrived on | Brandon, 2026-12-16; nic-qualification-matrix (PPPoE on every card, two tags on the 82599) | open | PPPoE on every card: osvbng tests/67-load-steady "PPPoE Subscribers Hold The Mix With Nothing Lost" and "PPPoE Subscribers Hold The Mix Spread In Software" (ADR 0119). Open: IPoE behind two tags on the 82599 |
+| SUS-2 | Every frame of one session is worked by one worker, whichever path spread it | vpp-dataplane-performance concurrency rules 1 and 4; ADR 0060 point 3 | done | osvbng tests/67-load-steady "PPPoE Subscribers Hold The Mix Spread In Software": no flow loses or reorders a packet with every frame handed to its owner |
+| SUS-3 | On a port whose card spreads a shape itself, a frame of that shape pays no hand-off and no test that costs a cache line it had not loaded | Brandon, 2026-12-16; rule 4 | done | osvbng tests/67-load-steady "PPPoE Sessions Were Brought To Their Owners As This Card Allows": a card that steers runs no spread, and a port with no PPPoE never gains the node (ADR 0119 point 2) |
+| SUS-4 | Which path a port's frames take is the user plane's to find from the card, not a list of card models and not an operator's setting | ADR 0052 (card facts stay out of the model); rule 8a | done | osvbng tests/67-load-steady "PPPoE Sessions Were Brought To Their Owners As This Card Allows", on the ConnectX-5 and with `steering:software` on the X520 |
+| SUS-5 | A frame the hand-off cannot place (the owner's frame queue full) is dropped and counted by name, never worked on the wrong worker | ADR 0060 point 3; bng_pppoe_input `HANDOFF_CONGESTION` | done | osvbng tests/67-load-steady "PPPoE Subscribers Hold The Mix Spread In Software": the full-queue drops of both nodes are read and are none |
 | SUS-6 | The spread survives a session moving to another worker for its QoS, and a switchover: the owner is the session's, the same on every member of a group | rule 10; ADR 0062 point 5 | open | - |
-| SUS-7 | The steady load case for PPPoE runs at IPoE's rate, and the search by worker count is published for PPPoE with what bounds it | ADR 0116; docs/hardware/throughput.md | open | - |
+| SUS-7 | The steady load case for PPPoE runs at IPoE's rate, and the search by worker count is published for PPPoE with what bounds it | ADR 0116; docs/hardware/throughput.md | open | osvbng tests/67-load-steady "PPPoE Subscribers Hold The Mix With Nothing Lost" at 15 Gb/s; docs/hardware/throughput.md. The steady case is there; the search by worker count waits for the TRex client (osvbng #710) |
 
 ## Options the spec leaves open, and the choice
 
@@ -131,6 +131,15 @@ set (SUS-4). Resilience: the owner is chosen from the session's
 table and address, the same on each member, and a session's frames
 arrive at the member that is active; nothing of the spread is state
 to move (SUS-6).
+
+## What was built
+
+ADR 0119, after the two measurements and a third: the hand-off alone
+lost 2.8 % of the upstream at IPoE's rate, a hand-off at receive lost
+none, and a rule in the card a client MAC lost none and leaves the
+polling worker nothing to do. All three are kept, each a backstop for
+the one before, and the software path is what every card gets.
+Upstream VPP's soft-rss was read first and reads no PPPoE.
 
 ## Exit
 
