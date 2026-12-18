@@ -3,7 +3,10 @@
 This repo is the design memory of osvbng, consumed as the `context/`
 submodule by veesix-networks/osvbng and veesix-networks/osvbng-vpp. The
 working rules live in the consuming repo's CLAUDE.md (osvbng's
-foundational rules 1 to 11 govern everything here); this file only
+foundational rules govern everything here, rule 14 among them: a
+research note or a design doc names the cause of what it describes,
+measured, and never prescribes a timer for behaviour nobody has
+explained); this file only
 says how this repo is used.
 
 - `README.md` is the index. Every new ADR and design doc gets an index
