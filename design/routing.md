@@ -359,6 +359,28 @@ the same session:
   the same code and the patch is to be proposed there. An agent restart
   closes its API connection the same way, so the recovery suite's agent
   kill depended on the same luck.
+- A new VPP never learned what the kernel already held (osvbng #585's
+  report, in 1.0.0 too). linux-cp mirrors the kernel from change
+  notifications alone. Most routes come back by themselves after a VPP
+  restart: they ran through taps that died with VPP, and FRR installs
+  them again. A route through a device VPP does not own survives in
+  the kernel and is never announced again: the per-VRF VPN label
+  (`80 dev cust proto bgp`, patch 0005) and a route leaked between
+  VRFs, both through the VRF device. Every labelled packet for the
+  VRF was dropped until bgpd restarted. osvbng-vpp
+  `patches/0011-linux-cp-kernel-resync-on-request.patch` adds the API
+  message `lcp_kernel_resync`, which starts linux-cp's own
+  synchronization (the one it runs after a netlink socket error: a
+  dump of each kind, the missing added, the stale swept). The agent
+  sends it through `Dataplane.ResyncKernelRoutes` once a new dataplane
+  life is restored, never on an adoption. After the restore and not at
+  the socket's opening: a label read before its VRF's tables exist is
+  installed on a drop, and a pair made during a synchronization can
+  lose its link state (VyOS T9481). VyOS carries the same trigger as
+  `lcp resync`. Session routes never had the gap: they are the session
+  plugins' own, replayed from the agent's mirror (ADR 0022). Proven by
+  tests/25 "A Restarted VPP Holds The VPN Labels Again And Forwards
+  For The VRF"; tests/20 runs with it on every VPP kill.
 - The af_packet port's MTU was VPP's 9000 default, not the link's, and
   the mirror tap inherited it, so OSPF stuck in ExStart against the
   core's 1500 (DBD MTU check). Decided (Brandon, 2026-10-23): the
