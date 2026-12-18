@@ -54,13 +54,19 @@ sessions' routes to FRR as kernel routes; what is advertised is the
 operator's routing policy.**
 
 1. **The setting.** A per-group leaf, off by default. Off is today's
-   behavior: no session route reaches FRR, and a session address or
-   framed route outside every prefix of the group is refused, never
-   installed in VPP (ADR 0038 point 4 stands for it). On, every
-   session of the group, IPv4 and IPv6, hands FRR its address, its
-   delegated or framed IPv6 prefix and its framed routes, whether a
-   prefix of the group covers them or not, and an uncovered one is
-   accepted.
+   behavior: no session route reaches FRR; a static address outside
+   every prefix of the group is served and installed in VPP but not
+   advertised (the static assignment, design/subscriber-management.md);
+   a framed route outside them is refused, never installed (ADR 0038
+   point 4 and FR-8 stand for it). On, every session of the group,
+   IPv4 and IPv6, hands FRR its address, its delegated or framed IPv6
+   prefix and its framed routes, whether a prefix of the group covers
+   them or not, and an uncovered framed route is accepted.
+
+   Corrected 2026-12-18: the first text said off refused an uncovered
+   address as well. It never was refused, and the grilling chose off
+   so that a group keeps today's behavior; the text now says what
+   today's behavior is.
 2. **Forwarding is unconditional.** The plugins install a session's
    routes in VPP with the session's DPO whatever the setting. The
    setting decides only what FRR learns.
@@ -117,8 +123,8 @@ The protocol number, how the distance travels and what it means where
 VPP, not the kernel, forwards, and the batching of writes are the
 design doc's.
 
-This amends ADR 0038 point 4: an uncovered address or framed route is
-accepted, and reaches FRR, in a group with the setting on.
+This amends ADR 0038 point 4: an uncovered framed route is accepted,
+and every session route reaches FRR, in a group with the setting on.
 
 ## Consequences
 
