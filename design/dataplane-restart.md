@@ -13,11 +13,11 @@ this document with what it closes.
 | The kernel read once the restore has ended, starting at once | osvbng-vpp patches 0011, 0012, 0015; osvbng `internal/agent/agent.go` resyncKernelRoutes | DRI-6, DRI-11 | done |
 | One LDP capability from the first hello to the last | osvbng `internal/routing/frr/render.go` renderLdp | DRI-9 | done |
 | A BGP neighbour counts toward readiness once heard from in this dataplane life | osvbng `internal/routing/frr/converge.go` DataplaneBack, bgpConverged; `internal/agent/agent.go` OnDataplaneEpoch | ADR 0120 point 12 | done |
-| The same for OSPF, OSPFv3 and LDP, whose sessions survive once the interfaces do | osvbng `internal/routing/frr/converge.go` | ADR 0120 point 12 | open |
+| Whether a session that outlived a long outage still reads as connected once the interfaces are kept: measured then, and answered with one rule for every protocol if it does | - | ADR 0120 amendment, point 3 | open |
 | Persistent mirror taps, a pair that attaches to an existing device, no state written to it until the interface is as the mirror asks | osvbng-vpp, two patches to linux-cp | DRI-1, ADR 0120 points 1, 9, 10 | open |
 | The carrier holder | osvbng `internal/dataplane/vpp` beside mirror.go | DRI-2 | open |
-| A failed relaunch said by the member, and its groups free to leave | osvbng agent and driver; the CP's existing promotion | DRI-7, DRI-8 | open |
-| Devices removed on purpose | osvbng `internal/dataplane/vpp` mirror reconcile, the UP's stop | ADR 0120 point 11 | open |
+| A failed relaunch said by the member, and its groups free to leave: a launch that fails, a VPP that dies in its restore, a second death inside the healthy window | osvbng agent and driver; the CP's existing promotion | DRI-7, DRI-8, ADR 0120 amendment point 1 | open |
+| A device follows its mirror entity: removed with it, and by the restore when the entity went while the dataplane was away | osvbng `internal/dataplane/vpp` mirror reconcile, the UP's stop | ADR 0120 point 11 and amendment point 2 | open |
 | The lab case that measures the seconds | osvbng tests/25-l3vpn and tests/12-routing | DRI-10 | open |
 
 ## What a restart costs today, after the first two pieces
@@ -160,14 +160,22 @@ from the run's own timestamps, not written as a number of seconds.
 
 ## Order
 
-1. The rest of the audit above, and the two timers marked to fix and
-   to read.
-2. The linux-cp patches: persistent taps and attach; no state written
+1. The proof by hand, before any patch (ADR 0120's amendment): taps
+   held from outside on tests/25, an LDP and a BGP session across a
+   VPP kill, a sub-interface in a VRF peering with a CE on a pair;
+   vpp-dev and gerrit searched for an earlier attempt. A result
+   against the design goes back to Brandon.
+2. The rest of the audit above, and how a routed access sub-interface
+   and control traffic to a subscriber's address are carried today.
+3. The linux-cp patches: persistent taps and attach; no state written
    to an attached device before the interface is as the mirror asks;
-   the MAC kept (ADR 0120 points 1, 9, 10). Proven first on the
-   experiments of the research note, then on tests/25.
-3. The holder in the agent (point 2), with the lab case of DRI-10.
-4. A failed relaunch said by the member (point 7): a launch that
-   fails and a VPP that dies in its restore, on one box and on a pair.
-5. Removal on purpose (point 11) and the suite's check that no device
-   is left without a mirror.
+   the MAC kept (points 1, 9, 10). With them, the holder in the agent
+   (point 2) and a device following its mirror entity (point 11,
+   amendment point 2), and the lab case of DRI-10 with the suite's
+   check that no device is left without an entity.
+4. A failed relaunch said by the member (point 7, amendment point 1):
+   a launch that fails, a VPP that dies in its restore, a second
+   death inside the healthy window, on one box and on a pair.
+
+The two polls of the timers table are their own changes and wait on
+none of this.

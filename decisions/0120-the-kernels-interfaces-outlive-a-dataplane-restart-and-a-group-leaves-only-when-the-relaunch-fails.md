@@ -190,3 +190,48 @@ failed, never on a time.**
 - **FRR graceful restart and its helpers:** answers a routing daemon
   restarting, not its interfaces vanishing, and needs every neighbour
   to cooperate.
+
+## Amendment (2026-12-18, Brandon, the same day's review): a crash loop is a failed relaunch, devices follow the mirror, and no rule per protocol
+
+Three things the review of this ADR changed.
+
+1. **A second death inside the healthy window is a failed relaunch.**
+   Point 7 named two events, and neither covers a VPP that is
+   restored and dies seconds later, again and again: the group would
+   stay and the member would attract traffic it drops for every
+   backoff. A VPP that exits within the window in which the relaunch
+   backoff counts it as not having lasted (two minutes,
+   `RetryHealthy`) is a failed relaunch too: the member says its
+   dataplane is lost, withdraws and its groups may leave. It goes on
+   relaunching at the backoff's capped rate and is eligible again
+   once a VPP has lasted the window. The window is a constant of the
+   product that takes part in when a group moves, which rule 15 lets
+   through only on Brandon's word: given, as a guard against a loop
+   that is already failing and the same window the backoff uses. An
+   operator's leaf for it waits for an operator who asks.
+2. **A device follows its mirror entity, from the first commit.**
+   Routed interfaces on the access side are made and removed all the
+   time: a business customer on a C-VLAN with a /31, a VRF and BGP,
+   from configuration or from RADIUS. Point 11 treated removal as a
+   rare clean-up and the design put it last. It is a main path: the
+   device of an interface is removed when its entity is, the restore
+   of a new life removes every device whose entity went while the
+   dataplane was away, and both land with the tap change. A session
+   (IPoE, PPPoE, L2TP) is not an interface and has no device; it is
+   restored from the mirror as today, under kernel interfaces that
+   did not move.
+3. **No readiness rule per protocol is planned.** Point 12 said the
+   rule made for BGP would follow for OSPF, OSPFv3 and LDP. The
+   purpose of this ADR is one change below every protocol, and a rule
+   a daemon is the opposite. BGP's stands, since it answers a defect
+   that exists today. Once the interfaces are kept it is measured
+   whether a session that outlived a long outage can still read as
+   connected, and if it can the answer is sought as one rule for
+   every protocol.
+
+Before any patch: the two experiments of the research note repeated
+on the L3VPN lab, with an LDP and a BGP session across a VPP kill and
+with a sub-interface in a VRF peering with a CE on a pair, and the
+vpp-dev list and gerrit searched for an earlier attempt at persistent
+linux-cp taps. A result against the design comes back to Brandon
+before anything is built.
