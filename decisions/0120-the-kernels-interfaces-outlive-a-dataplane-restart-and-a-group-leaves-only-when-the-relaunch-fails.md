@@ -127,6 +127,21 @@ failed, never on a time.**
    mirror and removed if not; names are the agent's to give and are
    not shared with anything else in the namespace.
 
+12. **A neighbour counts once it is heard from in this life.** A
+   routing session that outlives the dataplane it crossed shows as up
+   on both ends until a timer of its own ends it, whatever became of
+   the far end meanwhile. A member's readiness (ADR 0066) therefore
+   counts a neighbour only when a message has been read from it since
+   the dataplane life began: the neighbour's next keepalive or hello
+   at the latest, the operator's timer and the only evidence there
+   is. Done for BGP with this ADR, where it was found (tests/03: a
+   group moved onto a member whose BGP session the core had let
+   expire 1.4 s after the member was back, and bounced); with the
+   interfaces kept it holds for OSPF, OSPFv3 and LDP too, whose
+   sessions then survive as BGP's do today. Not ready is not lost: an
+   active group stays where it is, and only a move onto the member
+   waits.
+
 ## Consequences
 
 - A VPP crash or an operator's dataplane restart costs the time VPP is

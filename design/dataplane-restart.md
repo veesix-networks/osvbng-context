@@ -12,6 +12,8 @@ this document with what it closes.
 | The relaunch started by the exit: a pidfd on the attached VPP, the launch's end from the API socket appearing, no wait before a first retry | osvbng `internal/dataplane/vpp/exitwatch.go`, `driver.go` Run, `launch.go` launchVPP; `internal/agent/retry.go` | DRI-3, DRI-11 | done |
 | The kernel read once the restore has ended, starting at once | osvbng-vpp patches 0011, 0012, 0015; osvbng `internal/agent/agent.go` resyncKernelRoutes | DRI-6, DRI-11 | done |
 | One LDP capability from the first hello to the last | osvbng `internal/routing/frr/render.go` renderLdp | DRI-9 | done |
+| A BGP neighbour counts toward readiness once heard from in this dataplane life | osvbng `internal/routing/frr/converge.go` DataplaneBack, bgpConverged; `internal/agent/agent.go` OnDataplaneEpoch | ADR 0120 point 12 | done |
+| The same for OSPF, OSPFv3 and LDP, whose sessions survive once the interfaces do | osvbng `internal/routing/frr/converge.go` | ADR 0120 point 12 | open |
 | Persistent mirror taps, a pair that attaches to an existing device, no state written to it until the interface is as the mirror asks | osvbng-vpp, two patches to linux-cp | DRI-1, ADR 0120 points 1, 9, 10 | open |
 | The carrier holder | osvbng `internal/dataplane/vpp` beside mirror.go | DRI-2 | open |
 | A failed relaunch said by the member, and its groups free to leave | osvbng agent and driver; the CP's existing promotion | DRI-7, DRI-8 | open |
@@ -90,6 +92,35 @@ ordinary case for linux-cp: it never held the old ones.
   case for it: a session deleted at the CP while VPP was away has no
   kernel route after the restore.
 
+## Readiness after a restart (ADR 0120 point 12)
+
+Found on tests/03 while proving the relaunch: a member stopped for 7 s
+and booted read its BGP session as Established with both End-of-RIB
+markers 1.2 s after its restore, was given the group, and lost the
+session a second later. Both bgpd logs say why: `Hold Timer Expired`
+on the core and on the member within 4 ms of each other, 9 s (the
+core's `timers 3 9`) after the last message either had read, which
+fell 1.4 s after the member was back. Until that instant both ends
+show Established. The read was always possible in that window; the
+faster relaunch made it likely.
+
+`DataplaneBack` forgets what was read and records when the life
+began; `bgpConverged` then counts a neighbour only when
+`bgpTimerLastRead` puts its last message after that moment. bgpd
+keeps a read's time to the second, so the age is taken a second
+older than printed: a read is never counted that could be from
+before. An agent life that finds its dataplane running asks for
+nothing, since nothing was interrupted.
+
+What it costs: after every dataplane restart a member is not ready
+until its neighbour's next message, a keepalive interval at most. An
+active group does not move for it (`connected` is emptied on a new
+epoch, so the reason is "not connected", never "lost"); a move onto
+the member waits that long. `withdrawSessionRoutes` still says BGP
+went down with the old VPP's taps: true today for what rides the
+taps, not for a session between loopbacks, and not at all once the
+interfaces are kept, when its comment and its timing are read again.
+
 **Not yet read**, and read before the tap patch merges: bng_ipoe,
 bng_pppoe and bng_l2tp for anything they take from linux-cp's pair of
 an interface (a host ifindex, a tap's index) and keep; the VXLAN and
@@ -109,7 +140,8 @@ missing or a backoff that has to say what it protects (rule 15):
 | `livenessInterval`, 3 s | a VPP whose pid is unknown, a region replaced | no event exists; not how a death is found any more |
 | `waitExit`, 50 ms poll | the operator's restart waiting for the pid to be reaped | the operator's own action; a pidfd does not say reaped |
 | `Agent.RetryInterval`, 2 s | entities the restore's passes left pending | **to fix**: a pending entity is retried when what it waits for exists, an event the driver has |
-| `frr` `daemonsEvery`, `readGap` | reading the protocols' neighbours, which ends a member's NOT_READY | **to read**: whether a member's return to READY after a restart waits on a period |
+| `frr` `daemonsEvery`, 5 s, and `readGap` | reading the protocols' neighbours, which ends a member's NOT_READY | **to fix**: FRR pushes nothing (ADR 0038 point 8), so the read that finds a neighbour heard from comes on a kernel route event or on this period; a session that survived moves no route, so a member's return to READY can wait up to 5 s past the neighbour's message. It needs an event from the daemons, which is a decision of its own (BMP, a log, a hook) |
+| `frr` `grRestartTime` | how long a local bgpd restart is held as connected | the restart time FRR advertises to its peers, a protocol timer |
 | linux-cp `sync_attempt_delay_ms`, `sync_batch_delay_ms` | a synchronization after a socket error | the error's storm; not on a requested one (patch 0015) |
 | `lacpTickInterval`, 1 s | a partner that stops answering on a link that stays up | LACP's own state, read; the link's event is acted on at once |
 | `kernelnet` `WatchRetry` | subscribing to netlink again after it failed | a backoff on a failing loop |
