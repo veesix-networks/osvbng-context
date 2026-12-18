@@ -81,6 +81,14 @@ operator's routing policy.**
    follow from the instance's existing `export vpn`. osvbng
    redistributes nothing on its own and maps no tag to an attribute
    (rule 8a).
+
+   Amended 2026-12-18 in the implementation: the operator writes it in
+   osvbng's routing model as the redistribute source `SUBSCRIBER`
+   (osvbng-routing), with the policy's `match-tag`, the class other
+   vendors' BNGs name the same way; the FRR driver renders it as
+   `redistribute kernel`, which is the same set because the agent is
+   the only writer of kernel routes in a user plane's tables. A routing
+   stack other than FRR renders the source its own way (rule 9).
 5. **Framed-Route and Framed-IPv6-Route metrics** (rfc2865 section
    5.22, rfc3162 section 2.5, "one or more metrics") are read by the
    Cisco convention: the first metric is the administrative distance,
