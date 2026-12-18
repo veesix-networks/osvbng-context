@@ -1003,10 +1003,8 @@ cannot hold subscriber routes refuses the Srg entity by name (below).
 ### The UP
 
 - The agent (`internal/agent`): the `Routing` interface gains
-  `SetSubscriberGroup(group, on, whenBackup)` (from the Srg, which
-  carries the group's own `advertise_when_backup` as field 13, since a
-  group with subscriber routes may own no prefix to read it from),
-  `SetSessionRoutes(session, group, routes)` and
+  `SetSubscriberGroup(group, on)` (from the Srg's
+  `subscriber_routes`), `SetSessionRoutes(session, group, routes)` and
   `WithdrawSubscriberRoutes()`. A route is a
   `contract.SubscriberRoute`, an instance, a prefix and a tag, derived
   by `contract.SubscriberRoutes` from any access protocol's session
@@ -1027,8 +1025,8 @@ cannot hold subscriber routes refuses the Srg entity by name (below).
   the core, and the network instance status must not read it as
   connected (ADR 0066's readiness gate reads that status).
 - The FRR stack (`internal/routing/frr`): on Commit, the routes of a
-  group that is active here, or backup with `advertise_when_backup`,
-  are the kernel's subscriber routes of their VRF's table, and nothing
+  group that is active here, and of no group backup here (ADR 0118
+  point 7 as amended), are the kernel's subscriber routes of their VRF's table, and nothing
   else is. Written by `kernelnet` as `blackhole <prefix> proto 230
   realm <tag>` (`kernelnet.SubscriberRouteProtocol`), in the VRF
   device's table or the main table for the default instance; the
@@ -1048,17 +1046,18 @@ cannot hold subscriber routes refuses the Srg entity by name (below).
 | --- | --- |
 | Agent restart | The mirror's entities are applied, the list rebuilt, the Commit reconciles against the kernel in place: nothing changes in FRR |
 | CP restart or failover | The full sync is a batch like any other; a route leaves only with its session |
-| FRR restart | Nothing: the routes are the kernel's, and zebra reads them when it starts |
+| FRR restart | Nothing on its own: the routes are the kernel's, and zebra reads them when it starts. On a pair the restart cuts the instance off for a moment, the CP promotes the other member (ADR 0066) and the routes follow the group |
 | VPP restart (a new dataplane epoch) | Before the epoch's reprogramming the agent sets every group's list empty and commits, removing the routes; the lists come back with the entities reprogrammed from the mirror, so no route is advertised before its session forwards |
 | Group active here | The group's routes are written at the Commit of the state change |
-| Group backup here | Removed, unless the group advertises when backup |
+| Group backup here | Removed, whatever `advertise_when_backup` says |
 
 ### The lab
 
 tests/13-radius-switchover's members redistribute `SUBSCRIBER` through
 a policy that sets local preference 50 on tag 100, user2's Framed-Route
-carries `200 tag 100`, and after the case that refuses it with the
-setting unset (FR-8), the setting is set and the cases are:
+carries `200 tag 100` and its static address 198.51.100.7 is in no
+pool, and after the case that refuses it with the setting unset (FR-8),
+the setting is set and the cases are:
 
 - "With Subscriber Routes The Uncovered Framed Route Is Admitted"
   (FR-13; the FIB entry is bng-pppoe's alone, patch 0010)
@@ -1067,20 +1066,34 @@ setting unset (FR-8), the setting is set and the cases are:
 - "The Core Learns The Framed Route From The Active Member With The
   Tag's Local Preference" (OFR-1, FR-14, FR-15)
 - "The Subscriber Routes Move To The New Active And Back" (OFR-2)
-- "An Agent Restart Withdraws Nothing", "An FRR Restart Keeps The
-  Routes In The Kernel", "A VPP Restart Advertises No Session Before It
-  Forwards" (point 8)
+- "An Agent Restart Withdraws Nothing", "An FRR Restart On The Active
+  Member Moves The Routes With The Group", "A VPP Restart On The Active
+  Member Moves The Routes With The Group" (point 8 as amended)
 - "With Subscriber Routes Off The Routes Leave The Core" (point 1)
+
+Three more suites carry one case each:
+
+- tests/43-load-balancing "Each Member Advertises The Address Of Every
+  Session It Is Active For": two balanced groups, IPoE and PPPoE
+  sessions, every /32 from its own group's active member and from no
+  other (the active/active case #585 asked for; OFR-1, OFR-2).
+- tests/25-l3vpn "Each Session's Addresses Are VPN Routes From The
+  Active Member": dual-stack IPoE in a VRF, each /32, /128 and
+  delegated prefix a VPN-IPv4 or VPN-IPv6 route under the instance's
+  RD from the active member only (OFR-4, OFR-5).
+- tests/48-l2tp-switchover "The LNS Call's Address Follows srg-lns To
+  Each Member": an LNS session's /32 from the active member, across a
+  switchover and back (OFR-1, OFR-2).
 
 ### Ledger mapping (subscriber routes)
 
 | Row | Where | Test |
 | --- | --- | --- |
 | OFR-1 | `contract.SubscriberRoutes`, the agent's hand-over, the FRR stack's kernel writer (`internal/routing/frr/subroutes.go`) | TestSubscriberRoutesOfASession; tests/13 "The Active Member Hands The Session's Routes To FRR With The Tag", "The Core Learns The Framed Route ..." |
-| OFR-2 | the group's state in `wantedSubscriberRoutes` | TestSubscriberRouteKernelWrite; tests/13 "The Subscriber Routes Move To The New Active And Back" |
+| OFR-2 | the group's state in `wantedSubscriberRoutes` | TestSubscriberRouteKernelWrite; tests/13 "The Subscriber Routes Move To The New Active And Back"; tests/43 "Each Member Advertises The Address Of Every Session It Is Active For"; tests/48 "The LNS Call's Address Follows srg-lns To Each Member" |
 | OFR-3, FR-14 | `framedRoute`, `framedMetrics` | TestFramedRouteMetrics, TestFramedRouteParsing |
-| OFR-4 | `framedRoute6`, `framedMetrics` | TestFramedRouteMetrics, TestFramedIPv6RouteParsing |
-| OFR-5 | the VRF's kernel table | TestSubscriberRouteKernelWrite (a VRF table); the default instance in tests/13 |
+| OFR-4 | `framedRoute6`, `framedMetrics`; the /128 and delegated prefix of `contract.SubscriberRoutes` | TestFramedRouteMetrics, TestFramedIPv6RouteParsing; tests/25 "Each Session's Addresses Are VPN Routes From The Active Member" |
+| OFR-5 | the VRF's kernel table | TestSubscriberRouteKernelWrite (a VRF table); tests/25 "Each Session's Addresses Are VPN Routes From The Active Member" |
 | OFR-6 | protocol 230, the realm, patch 0010 | TestSubscriberRouteKernelWrite; tests/13 "With Subscriber Routes The Uncovered Framed Route Is Admitted" |
 | OFR-10 | osvbng-frr, ADR 0117 | tests/12 and tests/25 on the build |
 | FR-13 | `coverFramedRoutes` | TestFramedRouteUncoveredAcceptedWithSubscriberRoutes |

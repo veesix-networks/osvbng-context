@@ -95,6 +95,12 @@ operator's routing policy.**
    `tag N` is the route tag. The reading is documented as a convention,
    and anything it does not recognise refuses the route with the
    reason.
+
+   Amended 2026-12-18 in the implementation: every number is read as a
+   metric and none is used, the distance included, so the RFCs' own
+   example ("1 2 -1 3 400") still parses; `tag N` is the one metric
+   carried (FR-14). A refused route is skipped and counted, and the
+   session comes up without it (FR-3).
 6. **The invariant: a subscriber route is in the kernel only while
    VPP forwards for that session.** The agent writes it after the
    session's routes are in VPP and removes it before they leave.
@@ -105,6 +111,14 @@ operator's routing policy.**
    demotion writes or removes them without the CP (TR-459 4.4.7).
    Every member already holds every session in VPP (rule 10), so a
    promotion writes kernel routes and programs nothing.
+
+   Amended 2026-12-18 in the implementation (Brandon): the active
+   member only, never a backup, whatever `advertise_when_backup` says.
+   One redistribution carries one policy, so a backup's copy of a
+   subscriber route reaches the core with the same attributes as the
+   active's, and tests/13 measured the core choosing the backup's.
+   The core learns a subscriber's routes from the member that forwards
+   for it, and a switchover moves them.
 8. **Restarts.** The agent reconciles the kernel's subscriber routes
    against its mirror (ADR 0022) in place: it adds what is missing,
    removes what is stale, and never removes and re-adds a route it
@@ -122,6 +136,15 @@ operator's routing policy.**
    restart) is hitless in place. An upgrade of VPP on a pair moves the
    group to the other member first and back afterwards; on a single
    box it is an outage as long as VPP's restart.
+
+   Amended 2026-12-18 in the implementation: on a pair, the FRR and VPP
+   rows end with the group moved. Each cuts the member's network
+   instance off from the core for a moment, so the member reports the
+   group not ready and the CP promotes the other member (ADR 0046,
+   ADR 0066); the routes follow the group, written there and removed
+   here, and the group comes back only by the operator or a
+   rebalance. tests/13 proves both. The switchover row's last clause
+   no longer holds (point 7 as amended).
 9. **Before code**, one lab check: that linux-cp, copying a subscriber
    kernel route into VPP, does not displace the session's own route.
    If it does, osvbng-vpp's patch queue gets a linux-cp change that
