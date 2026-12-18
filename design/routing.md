@@ -1084,6 +1084,18 @@ Three more suites carry one case each:
 - tests/48-l2tp-switchover "The LNS Call's Address Follows srg-lns To
   Each Member": an LNS session's /32 from the active member, across a
   switchover and back (OFR-1, OFR-2).
+- tests/48-l2tp-switchover "The LNS Advertises A RADIUS Static Address
+  And Tagged Framed Route From The Member Holding The Call" (#585's own
+  case, osvbng #731): every LNS call authenticates through FreeRADIUS,
+  and user2's Accept carries Framed-IP-Address 198.51.100.7 and
+  Framed-Route "192.0.2.64/29 0.0.0.0 200 tag 100"; the core holds the
+  /32 and the /29 (local preference 50 by `match-tag 100`) from the
+  active member alone, across a switchover and back (OFR-1, OFR-2,
+  FR-13 to FR-15).
+
+The sessions covered are IPoE (tests/25, 43), PPPoE (tests/13, 43) and
+the L2TP LNS (tests/48). A LAC's session has no routes of its own: its
+address is the LNS's.
 
 ### Ledger mapping (subscriber routes)
 
