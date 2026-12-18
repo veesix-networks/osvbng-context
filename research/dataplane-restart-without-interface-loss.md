@@ -138,6 +138,7 @@ operator's choice of timers and the agent's speed.
 | DRI-8 | Where the operator's liveness timers are shorter than the restart, the protocols fail as configured and the member is left by its group as today; survival is never bought by lengthening a timer | osvbng rule 14 | open | - |
 | DRI-9 | An LSR's hello carries the same capability from its first to its last (rfc7552 6.1.1); a session is never left half-open by the member's own action | rfc7552 sec 6.1.1; rfc5036 sec 2.5 | open | - |
 | DRI-10 | Every second of a restart is measured by a lab case that fails when one appears that nobody put there | osvbng rule 14 | open | - |
+| DRI-11 | The product puts no timer of its own on a failover or a recovery path: every step is started by the event that makes it possible (a process exit, an interface or pair existing, a restore ending), and the only timers in play are the protocol timers the operator configured | Brandon, 2026-12-18; osvbng rule 14 | open | - |
 
 ## Options, and what each costs
 
@@ -162,6 +163,23 @@ operator's choice of timers and the agent's speed.
    its own merits.
 
 1 and 2 together are the proposal. Neither alters a timer.
+
+## The product's own timers on this path today
+
+Timers are the operator's decision; failover and the subscriber
+dataplane are never timed by ours (Brandon, 2026-12-18; DRI-11). What
+the measurements found against that:
+
+- `agent.Retry`'s backoff before a relaunch: 1 s, then 2 s, doubling,
+  slept after an exit the launcher reported 0.21 s after the kill.
+- linux-cp's `sync_attempt_delay_ms`, 2 s, which osvbng-vpp patch 0011
+  put on the restart path by starting the resync through the
+  socket-error event: every restart now waits 2 s for the routes the
+  kernel kept. The request has to start the dumps at once.
+- The dataplane stream learning of VPP's death from a probe that has
+  to fail, 1.3 to 2.7 s, instead of from the exit.
+- tests/69 as pushed (`test/l3vpn-l2tp`): a 15 s settle sleep and a
+  30 s echo tolerance at the LAC, written before the cause was known.
 
 ## What survival changes, and must be decided before code
 
