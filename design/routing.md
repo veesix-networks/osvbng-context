@@ -944,6 +944,129 @@ neighbor, then puts it back.
 | impact | `classify` | TestImpactClasses |
 | show | `Driver.Show`, `cp.Shows` | TestShow |
 
+## Subscriber routes for active/active (ADR 0118, osvbng #585)
+
+The problem: a pair whose sessions land on either member (LNSes
+behind load-balancing LACs, any active/active group) cannot serve a
+subscriber whose address or routed block belongs to no pool of the
+group, because nothing advertises it from the member that holds the
+session. ADR 0118 hands the group's session routes to FRR as kernel
+routes when the group asks for it, and leaves what is advertised to
+the operator's policy. ADR 0117 supplies an FRR that reads a kernel
+route's realm as its tag; osvbng-vpp patch 0010 keeps those routes out
+of VPP's FIB (`skip-route-protocol`, rendered by `launch.go`).
+
+### The YANG
+
+`osvbng-access`, the resilience group's config, gains one leaf:
+
+- `subscriber-routes` (boolean, default false): "Set, every session of
+  the group hands its address, its IPv6 prefixes and its framed routes
+  to the user planes' routing stack, covered by a prefix of the group
+  or not, for the operator's policy to advertise (redistribute kernel
+  in the network instance); a framed route outside the group's
+  prefixes is accepted. Unset, nothing reaches the routing stack and
+  an uncovered framed route is refused (ADR 0118)." Changing it is
+  hitless: it changes only what the members hand their stack.
+
+No verifier rule: any group may set it. A member whose routing stack
+cannot hold subscriber routes refuses the Srg entity by name (below).
+
+### The contract (v0.29, additive)
+
+- `Srg.subscriber_routes` (bool): the leaf, projected with the group.
+- `SubscriberAddressing.framed_route_tags` (map<string, uint32>):
+  the route tag of a framed route, keyed by the route as it stands in
+  `framed_routes`; absent for a route without one. The distance is not
+  carried (FR-15).
+- `Capabilities.subscriber_routes` (bool): the UP's routing stack
+  takes subscriber routes. A UP without it refuses an Srg with
+  `subscriber_routes` set, `APPLY_RESULT_UNSUPPORTED` with the reason,
+  which the group's status shows.
+
+### The CP
+
+- RADIUS (`internal/cp/aaa/radius/accept.go`, `framedRoute`,
+  `framedRoute6`): after the gateway, the metrics are read by the Cisco
+  convention (FR-14): the first bare number is the distance, `tag N`
+  the tag; any other token refuses the route by FR-3 (counted,
+  skipped, the session still comes up). The parsed tag rides the
+  AuthResult with its route.
+- The pipeline's cover rule (`internal/cp/pipeline/framed.go`,
+  `coverFramedRoutes`): skipped for a session whose group has
+  `subscriber-routes` set (FR-13); the one-owner rule (FR-12) stays.
+  The static address needs no change: it is served outside the pools
+  today.
+- The projection fills `framed_route_tags` next to `framed_routes`.
+
+### The UP
+
+- The agent (`internal/agent`): the `Routing` interface gains
+  `SetSubscriberRoutes(group string, routes []SubscriberRoute)`, a
+  `SubscriberRoute` being an instance, a prefix and a tag. The agent
+  derives a group's list from the session entities it holds (every
+  access protocol's `addressing` and `srg_id`: the IPv4 /32, the IPv6
+  /128, the delegated prefix, the SLAAC /64 and the framed routes) and
+  hands it over in the same batch as the entities, so the Commit that
+  realizes a session's routes is the batch's one commit (point 6).
+- The FRR stack (`internal/routing/frr`): on Commit, the routes of a
+  group that is active here, or backup with `advertise_when_backup`,
+  are the kernel's subscriber routes of their VRF's table, and nothing
+  else is. Written by `kernelnet` as `blackhole <prefix> proto 230
+  realm <tag>` (`kernelnet.SubscriberRouteProtocol`), in the VRF
+  device's table or the main table for the default instance; the
+  difference against what the kernel holds under protocol 230 is
+  applied in place (a replace, never a delete and an add; rule 12),
+  so an unchanged commit writes nothing. The blackhole is only a
+  carrier: linux-cp skips the protocol, and VPP forwards the prefix
+  through the session's own route.
+- Batching: one netlink request per route changed, in the commit's
+  goroutine; the spike's 2,000 routes took 0.65 s to a route reflector.
+- Capability: the FRR stack advertises `subscriber_routes`; the mock
+  stack too, recording the list it is given.
+
+### Restarts and group state (ADR 0118 point 8)
+
+| Event | What the UP does |
+| --- | --- |
+| Agent restart | The mirror's entities are applied, the list rebuilt, the Commit reconciles against the kernel in place: nothing changes in FRR |
+| CP restart or failover | The full sync is a batch like any other; a route leaves only with its session |
+| FRR restart | Nothing: the routes are the kernel's, and zebra reads them when it starts |
+| VPP restart (a new dataplane epoch) | Before the epoch's reprogramming the agent sets every group's list empty and commits, removing the routes; the lists come back with the entities reprogrammed from the mirror, so no route is advertised before its session forwards |
+| Group active here | The group's routes are written at the Commit of the state change |
+| Group backup here | Removed, unless the group advertises when backup |
+
+### The lab
+
+tests/13-radius-switchover gains a second configuration with
+`subscriber-routes` set on its group and the core redistributing
+kernel routes by tag, and the cases:
+
+- "A Static Address Outside Every Pool Reaches The Core From The
+  Active Member" (OFR-1, FR-13)
+- "An Uncovered Framed Route Is Accepted And Reaches The Core With Its
+  Tag's Local Preference" (FR-13, FR-14, FR-15)
+- "The Routes Move To The New Active And Back" (OFR-2, FR-10)
+- "An Agent Restart Withdraws Nothing" and "An FRR Restart Withdraws
+  Nothing From The Kernel"
+- "A VPP Restart Advertises No Session Before It Forwards"
+- "With The Setting Off The Uncovered Framed Route Is Refused" (FR-8)
+
+### Ledger mapping (subscriber routes)
+
+| Row | Where | Test |
+| --- | --- | --- |
+| OFR-1 | the agent's lists, the FRR stack's kernel writer | tests/13 static address and framed route cases |
+| OFR-2 | `SetGroupState` in the FRR stack's commit | tests/13 "The Routes Move To The New Active And Back" |
+| OFR-3, FR-14 | `framedRoute` | TestFramedRouteMetrics |
+| OFR-4 | `framedRoute6` | TestFramedRoute6Metrics |
+| OFR-5 | the VRF's kernel table | tests/25 when a VRF case lands; the default instance in tests/13 |
+| OFR-6 | protocol 230, the realm, patch 0010 | TestSubscriberRouteKernelWrite; tests/13 cases |
+| OFR-10 | osvbng-frr, ADR 0117 | tests/12 and tests/25 on the build |
+| FR-13 | `coverFramedRoutes` | TestFramedRouteUncoveredAcceptedWithSubscriberRoutes |
+| FR-15 | `framed_route_tags`, the realm | tests/13 tag case |
+| OFR-7, OFR-8, OFR-9 | later work (tracking, IS-IS), not #585 | - |
+
 ## Resilience contract (rule 10)
 
 - Projected to backup members: the whole routing entity set of the UP
