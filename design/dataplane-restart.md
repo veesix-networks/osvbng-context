@@ -179,3 +179,46 @@ from the run's own timestamps, not written as a number of seconds.
 
 The two polls of the timers table are their own changes and wait on
 none of this.
+
+## The proof by hand (2026-12-18, before any patch)
+
+Asked of the design: do the sessions go on working, or only look up
+until a hold timer ends them. Taps made persistent and one detached
+queue held on each from outside the product (the research note's two
+tools), VPP killed on a member, main at osvbng #746.
+
+**First run, as the product is: no.** On tests/52-evpn-access (the
+uplink a tagged sub-interface, BGP `timers 3 9`) the session read
+Established for 9 s and then reset, `Hold Timer Expired`: neither end
+had read a KEEPALIVE since the kill. The kernel's events say why. The
+driver makes an interface's pair before it brings the interface up
+(entities.go: the mirror first, since lcp-sync copies only what
+changes after the pair), so linux-cp copies a down onto the device
+that outlived the last VPP: both loopbacks and the sub-interface went
+administratively down, the kernel removed their IPv6 addresses and
+the routes through them, ospfd lost its neighbour (back 4 s after the
+kill) and nothing reached the core's loopback until it was. On
+tests/25-l3vpn the port's tap is the port's own interface, already
+up, and only the loopbacks went down. ADR 0120 point 9 is therefore
+not a detail of the patch: without it the change does nothing.
+
+**Second run, with no down written: yes.** An experiment in the
+driver, not merged: an interface whose device already exists is
+brought up before its pair. The kernel saw no down, no carrier loss
+and nothing deleted.
+
+| Lab | Session | After the kill |
+| --- | --- | --- |
+| tests/52, sub-interface | BGP to the core, hold 9 s | a KEEPALIVE read on both ends within 2 s, counted every 3 s after, no reset at 16 s; the OSPF neighbour's age unbroken |
+| tests/25 | LDP, member and P | OPERATIONAL with unbroken uptime on both at 5 s, 75 s and 200 s, past the 180 s hold |
+| tests/25 | BGP to the PE, hold 9 s | KEEPALIVEs counted on both ends throughout (12 before, 79 at 200 s), no reset |
+| tests/25 | the VRF's labels | all four demux entries back in VPP |
+
+Not run: a routed sub-interface in a VRF peering with a CE on a pair,
+and a session's kernel route across the restart. Neither has a lab
+today.
+
+The experiment's ordering is not the fix: a device that does not
+exist yet would be left down, which is why the mirror comes first.
+The fix is in linux-cp, where a pair that attaches to an existing
+device takes its state as it is.
