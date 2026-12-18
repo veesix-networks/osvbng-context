@@ -13,11 +13,11 @@ this document with what it closes.
 | The kernel read once the restore has ended, starting at once | osvbng-vpp patches 0011, 0012, 0015; osvbng `internal/agent/agent.go` resyncKernelRoutes | DRI-6, DRI-11 | done |
 | One LDP capability from the first hello to the last | osvbng `internal/routing/frr/render.go` renderLdp | DRI-9 | done |
 | A BGP neighbour counts toward readiness once heard from in this dataplane life | osvbng `internal/routing/frr/converge.go` DataplaneBack, bgpConverged; `internal/agent/agent.go` OnDataplaneEpoch | ADR 0120 point 12 | done |
-| The same for OSPF, OSPFv3 and LDP, whose sessions survive once the interfaces do | osvbng `internal/routing/frr/converge.go` | ADR 0120 point 12 | open |
+| Whether a session that outlived a long outage still reads as connected once the interfaces are kept: measured then, and answered with one rule for every protocol if it does | - | ADR 0120 amendment, point 3 | open |
 | Persistent mirror taps, a pair that attaches to an existing device, no state written to it until the interface is as the mirror asks | osvbng-vpp, two patches to linux-cp | DRI-1, ADR 0120 points 1, 9, 10 | open |
 | The carrier holder | osvbng `internal/dataplane/vpp` beside mirror.go | DRI-2 | open |
-| A failed relaunch said by the member, and its groups free to leave | osvbng agent and driver; the CP's existing promotion | DRI-7, DRI-8 | open |
-| Devices removed on purpose | osvbng `internal/dataplane/vpp` mirror reconcile, the UP's stop | ADR 0120 point 11 | open |
+| A failed relaunch said by the member, and its groups free to leave: a launch that fails, a VPP that dies in its restore, a second death inside the healthy window | osvbng agent and driver; the CP's existing promotion | DRI-7, DRI-8, ADR 0120 amendment point 1 | open |
+| A device follows its mirror entity: removed with it, and by the restore when the entity went while the dataplane was away | osvbng `internal/dataplane/vpp` mirror reconcile, the UP's stop | ADR 0120 point 11 and amendment point 2 | open |
 | The lab case that measures the seconds | osvbng tests/25-l3vpn and tests/12-routing | DRI-10 | open |
 
 ## What a restart costs today, after the first two pieces
@@ -160,14 +160,65 @@ from the run's own timestamps, not written as a number of seconds.
 
 ## Order
 
-1. The rest of the audit above, and the two timers marked to fix and
-   to read.
-2. The linux-cp patches: persistent taps and attach; no state written
+1. The proof by hand, before any patch (ADR 0120's amendment): taps
+   held from outside on tests/25, an LDP and a BGP session across a
+   VPP kill, a sub-interface in a VRF peering with a CE on a pair;
+   vpp-dev and gerrit searched for an earlier attempt. A result
+   against the design goes back to Brandon.
+2. The rest of the audit above, and how a routed access sub-interface
+   and control traffic to a subscriber's address are carried today.
+3. The linux-cp patches: persistent taps and attach; no state written
    to an attached device before the interface is as the mirror asks;
-   the MAC kept (ADR 0120 points 1, 9, 10). Proven first on the
-   experiments of the research note, then on tests/25.
-3. The holder in the agent (point 2), with the lab case of DRI-10.
-4. A failed relaunch said by the member (point 7): a launch that
-   fails and a VPP that dies in its restore, on one box and on a pair.
-5. Removal on purpose (point 11) and the suite's check that no device
-   is left without a mirror.
+   the MAC kept (points 1, 9, 10). With them, the holder in the agent
+   (point 2) and a device following its mirror entity (point 11,
+   amendment point 2), and the lab case of DRI-10 with the suite's
+   check that no device is left without an entity.
+4. A failed relaunch said by the member (point 7, amendment point 1):
+   a launch that fails, a VPP that dies in its restore, a second
+   death inside the healthy window, on one box and on a pair.
+
+The two polls of the timers table are their own changes and wait on
+none of this.
+
+## The proof by hand (2026-12-18, before any patch)
+
+Asked of the design: do the sessions go on working, or only look up
+until a hold timer ends them. Taps made persistent and one detached
+queue held on each from outside the product (the research note's two
+tools), VPP killed on a member, main at osvbng #746.
+
+**First run, as the product is: no.** On tests/52-evpn-access (the
+uplink a tagged sub-interface, BGP `timers 3 9`) the session read
+Established for 9 s and then reset, `Hold Timer Expired`: neither end
+had read a KEEPALIVE since the kill. The kernel's events say why. The
+driver makes an interface's pair before it brings the interface up
+(entities.go: the mirror first, since lcp-sync copies only what
+changes after the pair), so linux-cp copies a down onto the device
+that outlived the last VPP: both loopbacks and the sub-interface went
+administratively down, the kernel removed their IPv6 addresses and
+the routes through them, ospfd lost its neighbour (back 4 s after the
+kill) and nothing reached the core's loopback until it was. On
+tests/25-l3vpn the port's tap is the port's own interface, already
+up, and only the loopbacks went down. ADR 0120 point 9 is therefore
+not a detail of the patch: without it the change does nothing.
+
+**Second run, with no down written: yes.** An experiment in the
+driver, not merged: an interface whose device already exists is
+brought up before its pair. The kernel saw no down, no carrier loss
+and nothing deleted.
+
+| Lab | Session | After the kill |
+| --- | --- | --- |
+| tests/52, sub-interface | BGP to the core, hold 9 s | a KEEPALIVE read on both ends within 2 s, counted every 3 s after, no reset at 16 s; the OSPF neighbour's age unbroken |
+| tests/25 | LDP, member and P | OPERATIONAL with unbroken uptime on both at 5 s, 75 s and 200 s, past the 180 s hold |
+| tests/25 | BGP to the PE, hold 9 s | KEEPALIVEs counted on both ends throughout (12 before, 79 at 200 s), no reset |
+| tests/25 | the VRF's labels | all four demux entries back in VPP |
+
+Not run: a routed sub-interface in a VRF peering with a CE on a pair,
+and a session's kernel route across the restart. Neither has a lab
+today.
+
+The experiment's ordering is not the fix: a device that does not
+exist yet would be left down, which is why the mirror comes first.
+The fix is in linux-cp, where a pair that attaches to an existing
+device takes its state as it is.
