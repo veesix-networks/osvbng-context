@@ -111,3 +111,17 @@ nothing the CP does not (YCLI-1, YCLI-2).**
   listener): no work, and worth pointing at a lab as a comparison,
   but its grammar is not ours to shape and it knows none of the CLI's
   views or actions.
+
+## Amendment (2026-12-19, Brandon, the same day): a show and a completion are bounded
+
+Point 8 let completion read the datastore for a list's keys, and
+nothing in this ADR bounded a show. Brandon: a show of tens of
+thousands of subscribers must never slow the CP or a user plane, nor
+the CLI. So: a show of a large list is paged or streamed and filtered
+in the CP, never built whole to print its first screen (YCLI-9);
+completion reads a list's keys with a limit and offers none above a
+stated count (YCLI-10); a user plane show that pauses forwarding is
+never started without saying so and a confirmation (YCLI-11); and the
+cost is measured with tens of thousands of sessions up, on today's CLI
+first (YCLI-12). The grammar is not built before that measurement.
+
