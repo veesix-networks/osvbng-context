@@ -162,3 +162,33 @@ is the verb because an action asks the system to do something and
 changes no configuration, and because the word is the one operators
 of other systems already type for that. The four short verbs stay.
 
+## Amendment (2026-12-19, Brandon): the grammar is not shortened; packs of aliases are
+
+The words the grammar renders are long where the model is
+(`network-instances network-instance default interfaces interface`),
+and an engineer from another system finds them awful. Skipping a
+container that holds one list was proposed and refused by Brandon: an
+edited default grammar ends in workarounds. SR Linux was his example
+of the other way: the operator defines aliases, and the system's own
+commands stay what they are. He asked for them as installable packs
+that operators can share. Decided through the question tool:
+
+1. **A pack is a file of aliases, and an alias stands for words after
+   a verb, never a command.** `alias interface {name} =
+   network-instances network-instance default interfaces interface
+   {name}`. SR Linux's alias is a whole command; a pack is somebody
+   else's file, so here it can never be or hide a verb. It is replaced
+   before the grammar reads the words, so everything after it is
+   native and the CP never hears of it.
+2. **Only the first word after the verb is an alias.** Further along,
+   a word may be a list entry's key, which is anything.
+3. **Packs are files beside the CLI**, the user's and the site's, read
+   at every launch, so an installed pack is there the next time. Not
+   in the CP's configuration: taste is not shared state.
+4. **Install takes a local file** and checks it against the model.
+   Sharing is the file, by whatever means people already share files;
+   the CLI fetches nothing.
+5. **Any number of packs are used together, and two that give one
+   word are an error naming both**, at install and at load. Nothing
+   picks a winner. Commands that take no words still run.
+
