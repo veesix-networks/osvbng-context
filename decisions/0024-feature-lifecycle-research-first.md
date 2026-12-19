@@ -2,7 +2,8 @@
 
 - Status: Accepted, point 6 amended by 0053 and by 0063 (the per-PR
   lab tier is gone: a PR merges on hosted CI plus the issue's own
-  cases on the standing lab, every suite runs nightly and on release)
+  cases on the standing lab, every suite runs nightly and on release);
+  point 1 amended by 0122 (an issue is the unit of work and its record)
 - Date: 2026-10-16
 - Deciders: Brandon
 - Amends: 0001 (the "no GitHub-issue flow" clause)
