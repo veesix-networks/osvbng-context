@@ -130,8 +130,12 @@ second configuration path.
 | YCLI-4 | A leaf-list takes a bare value, and one entry of it can be added and removed without naming the others | this note, tests/70 "An Address Removed From A Live Interface Leaves Both" | open | - |
 | YCLI-5 | Completion offers the node names valid at the cursor, a list's existing keys, and the values of a boolean, an enumeration and an identityref; help shows the node's YANG description, type and range | Clixon cli.html; yangcli-pro config-mode.html | open | - |
 | YCLI-6 | The path form the CLI takes today keeps working, so scripts, the suites and the documentation's examples are not broken by the new grammar | tests/27-cli-config, tests/70-reconfiguration, docs/manage | open | - |
-| YCLI-7 | A commit that changes nothing says so and makes no generation | this note | open | - |
+| YCLI-7 | A commit that changes nothing says so and makes no generation | this note | done | TestACommitWithNoChangeMakesNoGeneration; observed: tests/70 "A Commit That Changes Nothing Makes No Generation" (osvbng #755) |
 | YCLI-8 | The grammar's output for every built-in module is checked in a test, so a YANG change that makes two commands ambiguous fails the build | this note | open | - |
+| YCLI-9 | A show of a large list is bounded: paged or streamed, with filtering done in the CP, and never a whole list built in the CP or the CLI to print its first screen | Brandon, 2026-12-19 ("large show commands that may show tens of thousands of subscribers will not slow down the CLI and most importantly never slow down the UP/CP"); OS-35 | open | - |
+| YCLI-10 | Completion and help never cost the CP more than a bounded read: a list's keys are offered only up to a stated count, read with that limit, and a keypress never reads a list whole | Brandon, 2026-12-19; ADR 0121 point 8 | open | - |
+| YCLI-11 | No CLI command starts a user plane show that pauses forwarding without saying so and being confirmed (a dataplane's `show runtime` stops its workers) | Brandon, 2026-12-19; osvbng CLAUDE.md, the load rig's rule | open | - |
+| YCLI-12 | With tens of thousands of sessions up, a full show of the subscribers and a completion on their list move neither the CP's admission latency nor any session's traffic, measured on the scale rig | Brandon, 2026-12-19; tests/55-scale-mlx5 | open | - |
 
 ## Options the spec leaves open, and the choice
 
@@ -216,3 +220,19 @@ Answered 2026-12-19 (ADR 0121): verb first; `config` and `state`
 elided; one-shot and a shell; edit modes in the first version, against
 this note's recommendation to leave them for later; a leaf-list edited
 an entry at a time; the two defects fixed first.
+
+## What a show costs, to be measured before the grammar (2026-12-19)
+
+Brandon's requirement after the ADR: a show that prints tens of
+thousands of subscribers must not slow the CLI, and above all never
+the CP or a user plane. Read so far, and not measured: `show` makes
+one Get of the whole list and lays it out (internal/cli/show.go has
+no page, limit or stream); OS-35 says a state provider is never called
+under a lock a packet path waits on, which is the rule and not yet a
+measurement at this size; a user plane's own shows are relayed as the
+dataplane answers them, and some of VPP's stop its workers while they
+run. The new grammar makes it worse if it is careless: ADR 0121 point
+8 reads the datastore on Tab, which on the subscriber list is the
+whole list a keypress. YCLI-9 to YCLI-12 are the requirements; the
+first work is YCLI-12's measurement on today's CLI, since the cost may
+already be there.
