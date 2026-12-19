@@ -9,7 +9,7 @@ this document with what it closes.
 
 | Piece | Where | Ledger | State |
 | --- | --- | --- | --- |
-| The relaunch started by the exit: a pidfd on the attached VPP, the launch's end from the API socket appearing, no wait before a first retry | osvbng `internal/dataplane/vpp/exitwatch.go`, `driver.go` Run, `launch.go` launchVPP; `internal/agent/retry.go` | DRI-3, DRI-11 | done |
+| The relaunch started by the exit: a pidfd on the attached VPP, the launch's end from the API socket appearing and then accepting, no wait before a first retry | osvbng `internal/dataplane/vpp/exitwatch.go`, `driver.go` Run, `launch.go` launchVPP; `internal/agent/retry.go` | DRI-3, DRI-11 | done |
 | The kernel read once the restore has ended, starting at once | osvbng-vpp patches 0011, 0012, 0015; osvbng `internal/agent/agent.go` resyncKernelRoutes | DRI-6, DRI-11 | done |
 | One LDP capability from the first hello to the last | osvbng `internal/routing/frr/render.go` renderLdp | DRI-9 | done |
 | A BGP neighbour counts toward readiness once heard from in this dataplane life | osvbng `internal/routing/frr/converge.go` DataplaneBack, bgpConverged; `internal/agent/agent.go` OnDataplaneEpoch | ADR 0120 point 12 | done |
@@ -28,13 +28,29 @@ tests/25-l3vpn, VPP killed on a member, the member's own logs:
 | --- | --- | --- |
 | The exit is known | the pidfd | 0.26 to 0.28 s, nearly all of it the `docker exec` that delivers the kill |
 | `vpp launched` | the exit | 0.4 ms after it |
-| The API socket is bound, the punt attached, adoption done | the socket appearing | about 0.2 s after the launch |
+| The API socket accepts, the punt attached, adoption done | the socket appearing, then its first accepted connect | about 0.2 s after the launch |
 | The mirror restored (22 entities) | adoption ending | 0.70 to 0.75 s |
 | The kernel's routes read | the restore ending | 7 ms after the request |
 
 Before: 3.73 s to `vpp launched`, 4.16 s to the restore, 2.0 s more to
 the first dump. What remains after the restore is the routing stack
 recovering its interfaces, which is the rest of this design.
+
+**The socket's file is not the launch's end** (osvbng #824,
+2026-12-19). The file appears at VPP's `bind`, and VPP listens in the
+next call it makes on the socket (vppinfra/socket.c,
+`clib_socket_init`). A connect between the two is refused. The launch
+returned at the file, and on a packaged host's first boot
+(tests/56-host-packages) the attachment's connect landed in that gap:
+refused, and the stream's first retry, which has no backoff since the
+relaunch was made to start at the exit, found the socket still
+refusing and launched a second VPP beside the first, 160 ms after it.
+Both ran until the unit stopped. The kernel has no event for another
+process's `listen`, so `launchVPP` repeats the connect with no wait
+between attempts until it is accepted, the VPP exits or `launchTimeout`
+ends it; the gap is one `umask` call wide. The launch is over when the
+socket accepts, and every other way out of `launchVPP` leaves no VPP
+running.
 
 ## The audit of indexes (DRI-4, DRI-5)
 
