@@ -1,0 +1,290 @@
+# The CLI's grammar, rendered from the model
+
+Living design for ADR 0121, built from research/yang-rendered-cli.md
+(ledger YCLI-1 to YCLI-12). The problem it solves: an operator of this
+product types a datastore path, quoted for the shell, where every
+router they know takes words: `osvbng set
+'/network-instances/network-instance[name=default]/interfaces/interface[id=lo-subs]/config/ipv4-address'
+10.1.1.1/24` for `set network-instances network-instance default
+interfaces interface lo-subs ipv4-address 10.1.1.1/24`. It lands in
+the order of the last section; each step extends this document with
+what it closes.
+
+## The pieces
+
+| Piece | Where | Ledger | State |
+| --- | --- | --- | --- |
+| One leaf-list entry set and deleted alone, a key that holds a slash, a commit of nothing | osvbng `internal/cp/config/tree.go`, `schema.go`, `datastore.go`; `internal/cli/configure.go` | YCLI-4 (path form), YCLI-7 | done (osvbng #755) |
+| What a show of the whole subscriber list costs the CP | osvbng `tests/lib/show-cost.py`, tests/55-scale-mlx5 `Show Cost` | YCLI-12 | measured at 4,000 rows on the dev box and at 5,000 to 50,000 on hardware; under admission, with the bounded show, still to read |
+| Words to a path: the resolver | osvbng `internal/cli/grammar.go` | YCLI-2, YCLI-3, YCLI-4, YCLI-6 | open |
+| No two commands of one name at a node, over every built-in module | osvbng `internal/cli/grammar_test.go` | YCLI-8 | open |
+| What may come next: the candidates at a cursor, `?` | osvbng `internal/cli/complete.go` | YCLI-5 | open |
+| A list's keys, read with a limit | osvbng `api/proto/osvbng/mi/v1`, `internal/cp/mi` | YCLI-10 | open |
+| The shell: the line editor, the prompt, edit modes, a script on standard input | osvbng `internal/cli/shell.go` | YCLI-5, ADR 0121 points 4 and 5 | open |
+| Completion for bash | osvbng `internal/cli/complete.go` (`completion bash`) | YCLI-5 | open |
+| A show of a large list is bounded | osvbng `internal/cli/show.go`, the CP's Get | YCLI-9 | open, shaped by YCLI-12 |
+| No show that pauses forwarding without a confirmation | osvbng `internal/cp/show.go`, `internal/cli/show.go` | YCLI-11 | open |
+| The lab cases | osvbng tests/27-cli-config; the guides' engineer suites | all | open |
+
+## What a show costs today (YCLI-12)
+
+Measured before any of the grammar, as ADR 0121's amendment asks.
+
+On the dev box, tests/19-reconnect-storm with 4,000 sessions up:
+
+| Reading | Value |
+| --- | --- |
+| `show subscribers` with no session | 0.33 s wall, the CLI's own start; no CPU in the CP |
+| `show subscribers` with 4,000 rows | 0.63 s wall, 0.43 CPU-seconds in the CP process, 775,762 bytes |
+| CP resident memory over ten such shows | 351 to 419 MiB; whether it is given back was not read |
+| Reconnect waves with no show running | 1165 and 1256 sessions a second |
+| The same wave with one show loop | 1207 |
+| The same wave with four show loops | 1205 and 1203 |
+
+On hardware (tests/55-scale-mlx5 on a ConnectX-5 node, hw.yml run
+50436352880): after each wave holds, three shows of the whole list,
+their mean. IPoE:
+
+| Rows | Wall | CPU in the CP, a show | Output | CP resident memory, before and after the three |
+| --- | --- | --- | --- | --- |
+| 5,000 | 1.85 s | 1.42 s | 0.93 MB | 264 to 461 MiB |
+| 10,000 | 2.93 s | 2.86 s | 1.87 MB | 341 to 602 MiB |
+| 20,000 | 5.13 s | 6.94 s | 3.74 MB | 441 to 1,012 MiB |
+| 50,000 | 12.5 s | 20.1 s | 9.39 MB | 756 to 2,192 MiB |
+
+The other protocols read the same shape at 50,000 rows: PPPoE 13.9 s
+and 24.3 CPU-seconds, L2TP 11.3 and 16.7, VXLAN 14.1 and 23.2, relay
+and proxy 12.7 to 13.9 and 19.3 to 22.9, and IPoE with a NAT mapping
+the dearest at 17.5 s and 30.2 CPU-seconds, 944 to 2,727 MiB.
+
+What the figures say:
+
+- **The cost is there today, before any grammar.** One operator
+  typing `show subscribers` on a box with 50,000 sessions takes more
+  than one and a half of the CP's cores for twelve seconds.
+- **It is worse than linear.** 0.28 ms of CPU a row at 5,000 rows,
+  0.40 ms at 50,000: ten times the rows cost fourteen times the CPU.
+- **Memory is the sharper edge.** Three shows grew the CP's resident
+  memory by 1.4 GiB at 50,000 rows, about 480 MiB a show for 9.4 MB
+  of output. Whether the runtime gives it back was not read; a box
+  sized for its sessions does not have that to lend either way.
+- On the dev box at 4,000 rows the same show cost 0.1 ms a row and
+  moved a reconnect wave by nothing measurable, which is why it had
+  not been seen: the cost appears with size.
+
+The shows here ran after a wave, never during one, so what a show does
+to admission at this size is inferred from the CPU it takes and not
+yet measured. tests/55 now records the show's cost at every wave
+(`show` in scale-results.json), which is where the bounded show is
+measured against these rows.
+
+## Words to a path
+
+One function is the whole grammar: `resolve(schema, place, verb,
+words)` returns the datastore path and, for `set`, the value. Every
+verb then does what it does today with that path, so the token form
+and the path form cannot behave differently (YCLI-6): an argument that
+begins with `/` skips the resolver and is read as now.
+
+The walk starts at the root, or at the shell's place (below), and
+takes one word at a time against the schema node it stands on:
+
+- **A container** is its name. **A list** is its name followed by its
+  keys' values in the order the list's `key` statement gives them, one
+  word each: `network-instance default`, `tag 1`.
+- **`config` and `state` are never typed** (ADR 0121 point 3). At a
+  node, the names offered are its child containers and lists other
+  than `config` and `state`, and the leaves of its `config` container
+  for `set` and `delete`, of its `state` container for `show`. A node
+  that holds leaves of its own, outside that shape, offers them as
+  they are.
+- **A key's own leaf is not offered**: `name` under `user-plane up-1`
+  is already said. An entry with nothing but its keys is made by the
+  words that end at it: `set user-planes user-plane up-1`.
+- **A leaf** takes one word, its value, typed against the schema as
+  the path form's bare value is. **A leaf-list** takes one word, the
+  entry: `set ... ipv4-address 10.1.1.1/24` adds it, `delete ...
+  ipv4-address 10.1.1.1/24` is the path with `[.='10.1.1.1/24']`, and
+  `delete ... ipv4-address` removes them all (point 6, YCLI-4).
+- **A container or a list entry given a JSON document** as the last
+  word merges it, as the path form does. `set / {...}` stays the way
+  to load a whole configuration.
+- **A view keeps its name.** `show subscribers`, `show pools` and the
+  rest are single words and are looked up first, as today;
+  `show user-planes` is the view, and `show user-planes user-plane
+  up-1` is the entry's tree.
+
+A word the node does not offer is refused before anything is sent,
+naming the node and what it does offer, the first few names and a
+count. A value the leaf's type refuses is the schema's own error, as
+today.
+
+**The ambiguity test (YCLI-8).** For every node of every built-in
+module, the names offered for `set` are unique, and so are the names
+offered for `show`. A child container named as a `config` leaf of the
+same node fails the build with both paths in the message, and the
+module's author renames one. The same test walks every configuration
+leaf of the schema, writes its words, resolves them and compares with
+the leaf's path, so the resolver is proven over the whole model and
+not over examples.
+
+## What may come next
+
+`candidates(schema, place, verb, words, partial)` is the other half of
+the grammar: the names a node offers that begin with what is typed,
+each with what it is (container, list, leaf, value), its YANG
+description, and for a leaf its type and range or pattern. Where the
+next word is a value:
+
+- a boolean offers `true` and `false`; an enumeration and an
+  identityref offer their values (YCLI-5);
+- a list's key and a leafref offer the keys that exist, read from the
+  CP when asked and never kept (ADR 0121 point 8), within the bound
+  below;
+- anything else shows its type and range and offers nothing.
+
+It is reached three ways and is the same answer each time: a last word
+of `?` in a one-shot command (`osvbng set network-instances ?`), `?`
+and Tab in the shell, and bash's completion through `osvbng complete`,
+which the script from `osvbng completion bash` calls.
+
+**Keys with a limit (YCLI-10).** gNMI's Get has no limit, so reading a
+list's keys with it reads and encodes the list. The mi service gains
+one RPC, `Keys(path, prefix, limit)`, answered from the caller's
+candidate when one is open and else from running: the keys of the
+list at the path that begin with the prefix, at most `limit`, and
+whether there were more. It walks the entries the tree already holds
+and encodes nothing but the keys it returns. The CLI asks for 50 and,
+when there are more, offers none and says how many letters more would
+narrow it. It is configuration only: a state list (the subscribers)
+has no keys to offer until YCLI-9 gives it a bounded read, and
+completion there shows the key's name and type.
+
+## The shell
+
+`osvbng` with no command opens it. It is the one-shot commands read a
+line at a time over one connection: the same dispatcher, the same
+output, the same exit code for the last command.
+
+- **The line editor** is `golang.org/x/term`: history, the usual line
+  editing, and a callback on every key, which is where Tab and `?` are
+  taken. It is the Go project's own and the smallest that does this;
+  chzyer/readline, v0's, is larger and no longer maintained. ADR 0121
+  left the choice to this design.
+- **Words** are split on spaces; a word in double quotes may hold
+  them, and a backslash keeps the next character. A JSON document is
+  the rest of the line as typed.
+- **The prompt** says where the operator stands: `osvbng>` with no
+  candidate, `osvbng#` with one open, and the place in between when
+  there is one: `osvbng [network-instances network-instance default]#`.
+  Whether a candidate is open is asked of the CP when the shell starts
+  (a candidate opened by a one-shot command earlier is the same
+  principal's) and after every command that can change it. A candidate
+  the CP dropped, on a failover or because running moved, is said in
+  those words at the next command, never discovered by a refusal that
+  does not explain itself.
+- **Edit modes** (point 5). `edit <words>` checks the words name a
+  container or a list entry and makes it the place; `set`, `delete`
+  and `show` are then relative to it; `up` steps one node out (a list
+  entry and its list together), `top` leaves it. The place is a list
+  of words in the shell and nothing else: every RPC carries the full
+  path. `edit` on an entry that does not exist yet is allowed and
+  creates nothing; the first `set` under it does.
+- **A script.** When standard input is not a terminal the shell reads
+  it line by line with no editor: `osvbng < changes.txt` is one
+  connection for the lot. It stops at the first command that fails and
+  exits 1, since a commit after a set that was refused is not what the
+  script meant. Lines that begin with `#` are skipped.
+
+Not in this design, by rule 1: pipes to filters (`| match`), command
+aliases, abbreviations of unique prefixes. Each is a request to answer
+when an operator makes it.
+
+## A show that is bounded (YCLI-9, YCLI-11)
+
+The figures above set what it has to do: the CP must never assemble a
+large list whole, and neither must the CLI.
+
+Where the cost is. A Get of the list has every state provider under
+it fill a tree with all of it (each leaf set through the schema's
+parser), then encodes that tree as one JSON value, then the CLI
+decodes it and lays out every row to size the columns. Fifty thousand
+entries of about forty leaves are two million leaf writes and one
+9 MB document, built whole at each of the three steps. Nothing in
+that path can stop early. Which step holds the 480 MiB is read with a
+profile when this piece is built, before anything is changed.
+
+The shape of the answer:
+
+- **A ranged read in the provider contract.** A provider of a list
+  may serve `after` a key and at most `limit` entries, in key order.
+  The subscribers provider does: it walks its sessions from the key
+  and fills that many. A provider that does not is small by nature
+  (the pools, the user planes) and is read whole as today.
+- **One streamed RPC on the mi service**, `Rows(path, columns,
+  where, limit)`: the CP reads the list a page at a time through the
+  ranged read, keeps the rows the filter matches and the columns
+  asked for, and sends each page as it is ready. It holds one page,
+  never the list. `where` is a leaf of the entry and a value it
+  equals or begins with, evaluated in the CP (YCLI-9: "filtering done
+  in the CP").
+- **The CLI prints as pages arrive**, with column widths from the
+  first page, and stops at a count: `show subscribers` prints the
+  first 1,000 and says how many more there are and how to narrow or
+  ask for all (`show subscribers where circuit olt1`, `show
+  subscribers all`). `all` streams the lot with one page in memory at
+  either end.
+- **gNMI's Get is untouched.** A collector that asks for the whole
+  list gets it, as the specification says it must, at the cost above;
+  what changes is that the operator's own tool no longer does that by
+  accident. The same ranged read can later serve a Get of one page if
+  a client needs it.
+
+Each of the page size, the default count and the filter's grammar is
+settled when this piece is built, against the rows above: the test is
+the same three shows in tests/55 at 50,000 sessions, and a wave
+started while they run.
+
+What is already settled: a user plane's shows are the list in
+`internal/cp/show.go` (`Shows`), relayed as the dataplane answers
+them, and `show runtime`, the one known to stop the workers for as
+long as it runs, is not among them. What each of the others costs the
+workers has not been read and is read with this piece. YCLI-11 is kept by making that a property the list
+states: each show says whether it pauses forwarding, a test fails a
+show added without saying, and the CLI refuses one that does without
+`-acknowledge`.
+
+## Found, and not in this design
+
+- The CLI has a verb for two actions, `clear` and `announce`.
+  `restart-dataplane` on a user plane and `clear` on an L2TP tunnel are
+  reached only through the management service's Action call or
+  NETCONF, which an operator of one box has to learn to restart a
+  dataplane. Whether every YANG action renders as a command, as every
+  node does, is a decision of its own.
+- `validate`, the candidate checked without committing, is an RPC the
+  CP has and the CLI has no verb for.
+
+## Rule 9 and rule 10
+
+Nothing here knows an access protocol, a transport or a dataplane: the
+grammar is the schema's, and a module added to the built-in list
+renders with no CLI code (YCLI-2). No policy is decided in the CLI.
+The CLI holds nothing the CP does not, so a CP failover costs a
+candidate, as today (GL-15), and the shell says so.
+
+## Order of work
+
+1. The resolver, the token form of `set`, `delete` and `show` in
+   one-shot commands, `?` as a last word, the ambiguity test.
+   tests/27-cli-config gains the token cases.
+2. The `Keys` RPC and the candidates from the datastore; `complete`
+   and `completion bash`.
+3. The shell: the editor, the prompt, edit modes, a script on standard
+   input.
+4. The bounded show, after its section is written.
+5. The guides' engineer suites, in the token grammar: each guide's
+   configuration built a step at a time with detours from a seed, and
+   the result compared with the same guide committed whole.
+6. docs/manage/cli.md and configuration.md rewritten around the token
+   form, the path form kept as the scripted one.

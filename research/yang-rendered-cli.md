@@ -236,3 +236,11 @@ run. The new grammar makes it worse if it is careless: ADR 0121 point
 whole list a keypress. YCLI-9 to YCLI-12 are the requirements; the
 first work is YCLI-12's measurement on today's CLI, since the cost may
 already be there.
+
+Measured 2026-12-19 (design/cli-grammar.md has the tables): 0.63 s and
+0.43 CPU-seconds at 4,000 rows on the dev box, with no effect on a
+reconnect wave; on hardware 12.5 s, 20 CPU-seconds, 9.4 MB and about
+480 MiB of resident memory a show at 50,000 IPoE rows, worse than
+linear in the rows. The cost is in today's CLI, so YCLI-9 is work to
+do whatever the grammar, and YCLI-12 stays open until the bounded show
+is read at that size with a wave running.
