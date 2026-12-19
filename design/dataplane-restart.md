@@ -280,3 +280,18 @@ later, as before this ADR.
   them but the next agent's sweep.
 - Not searched far: two web searches found no earlier attempt at
   persistent linux-cp taps on vpp-dev or in VyOS's queue.
+
+**The sessions' kernel routes stay too** (ADR 0120 point 6, which
+replaces ADR 0118 point 8). A new dataplane life used to withdraw
+every session's route from the kernel and write it back after the
+restore, which cost nothing while FRR lost its interfaces anyway. With
+the interfaces kept it would have been a BGP withdrawal and a new
+advertisement a route on every restart. The agent no longer withdraws:
+the restore hands each session's routes over unchanged, the routing
+driver's sync finds nothing to write, and only a session the new life
+could not take loses its own (`Agent.dropUnrestoredSessionRoutes`).
+tests/13 "A VPP Restart On The Active Member Keeps The Group And Its
+Routes" samples the core through the kill: the path from the member
+at every half second for 12 s, no kernel write, the group in place.
+That case used to assert the opposite, the group promoted to the
+other member, which was the behaviour before this ADR.

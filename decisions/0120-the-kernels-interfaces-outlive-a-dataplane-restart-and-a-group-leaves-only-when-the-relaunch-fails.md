@@ -235,3 +235,8 @@ with a sub-interface in a VRF peering with a CE on a pair, and the
 vpp-dev list and gerrit searched for an earlier attempt at persistent
 linux-cp taps. A result against the design comes back to Brandon
 before anything is built.
+
+Point 6 also replaces ADR 0118's point 8: a new dataplane life no
+longer withdraws the sessions' kernel routes before it reprograms.
+They stay advertised with the rest, and a session the new life cannot
+take loses its routes at the restore's commit.
