@@ -125,3 +125,20 @@ never started without saying so and a confirmation (YCLI-11); and the
 cost is measured with tens of thousands of sessions up, on today's CLI
 first (YCLI-12). The grammar is not built before that measurement.
 
+## Amendment (2026-12-19, Brandon through the question tool): to show, a node keeps its word over a state leaf
+
+Point 3 had the build fail on any two commands of one name at a node,
+and the module renamed. The first run of that test over the built-in
+modules found one: under a user plane, `dataplane` is a state leaf (the
+dataplane's kind, a column of `show user-planes`, in the model since
+1.0.0) and the container of the launch settings. Renaming either
+breaks something outside the CLI: a state path collectors may read, or
+every stored configuration and guide that sets workers or buffers.
+
+So: when showing, a child container or list keeps its word and a
+state leaf of the same name is not offered by words. It is still
+printed in the entry's own show and read by its path. When writing
+there is no such rule: two writable nodes of one name at a node fail
+the build as point 3 says, since there a rename is the only honest
+answer and nothing released depends on a name that does not exist yet.
+

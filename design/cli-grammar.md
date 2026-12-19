@@ -16,9 +16,9 @@ what it closes.
 | --- | --- | --- | --- |
 | One leaf-list entry set and deleted alone, a key that holds a slash, a commit of nothing | osvbng `internal/cp/config/tree.go`, `schema.go`, `datastore.go`; `internal/cli/configure.go` | YCLI-4 (path form), YCLI-7 | done (osvbng #755) |
 | What a show of the whole subscriber list costs the CP | osvbng `tests/lib/show-cost.py`, tests/55-scale-mlx5 `Show Cost` | YCLI-12 | measured at 4,000 rows on the dev box and at 5,000 to 50,000 on hardware; under admission, with the bounded show, still to read |
-| Words to a path: the resolver | osvbng `internal/cli/grammar.go` | YCLI-2, YCLI-3, YCLI-4, YCLI-6 | open |
-| No two commands of one name at a node, over every built-in module | osvbng `internal/cli/grammar_test.go` | YCLI-8 | open |
-| What may come next: the candidates at a cursor, `?` | osvbng `internal/cli/complete.go` | YCLI-5 | open |
+| Words to a path: the resolver, and the word form of `set`, `delete` and `show` in one-shot commands | osvbng `internal/cli/grammar.go` (`offers`, `resolve`, `setTarget`, `deleteTarget`, `showTarget`), `cli.go` parse | YCLI-2, YCLI-3, YCLI-4, YCLI-6 | done (osvbng #763) |
+| No two writable nodes of one name at a node, over every built-in module | osvbng `internal/cli/grammar_test.go` `TestNoWordNamesTwoNodes` | YCLI-8 | done (osvbng #763) |
+| What may come next from the schema: `?` as a last word | osvbng `internal/cli/grammar.go` (`candidates`, `ask`) | YCLI-5 | done for the schema's half (osvbng #763); values from the datastore, Tab and bash are the next two rows |
 | A list's keys, read with a limit | osvbng `api/proto/osvbng/mi/v1`, `internal/cp/mi` | YCLI-10 | open |
 | The shell: the line editor, the prompt, edit modes, a script on standard input | osvbng `internal/cli/shell.go` | YCLI-5, ADR 0121 points 4 and 5 | open |
 | Completion for bash | osvbng `internal/cli/complete.go` (`completion bash`) | YCLI-5 | open |
@@ -120,10 +120,13 @@ count. A value the leaf's type refuses is the schema's own error, as
 today.
 
 **The ambiguity test (YCLI-8).** For every node of every built-in
-module, the names offered for `set` are unique, and so are the names
-offered for `show`. A child container named as a `config` leaf of the
-same node fails the build with both paths in the message, and the
-module's author renames one. The same test walks every configuration
+module, the names offered for `set` are unique. A child container
+named as a `config` leaf of the same node fails the build with the
+node in the message, and the module's author renames one. To show, a
+child node keeps its word over a `state` leaf of the same name (ADR
+0121's second amendment): the test's first run found a user plane's
+`dataplane`, a state leaf since 1.0.0 and the launch settings'
+container, and neither is renamed. The same test walks every configuration
 leaf of the schema, writes its words, resolves them and compares with
 the leaf's path, so the resolver is proven over the whole model and
 not over examples.
