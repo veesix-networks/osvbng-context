@@ -68,8 +68,13 @@ update plan shows no user plane restart. The build needs the commit's
 full history and refuses a shallow one.
 
 Files under `/etc` are conffiles. No maintainer script starts, stops
-or restarts a daemon, and none calls `systemctl daemon-reload`: the
-update tool does, after dpkg.
+or restarts a daemon on an install or an update, and none calls
+`systemctl daemon-reload`: the update tool does, after dpkg. Removal
+is the exception (ADR 0098's amendment of 2026-12-19):
+`osvbng-dataplane`'s `prerm`, on `remove` alone, stops and disables
+`osvbng-up.service` and deletes the `dataplane` namespace with every
+device in it (deploy/deb/dataplane.prerm; tests/56 "Removing The
+Packages Stops The User Plane And Leaves No Device Of Its Own").
 
 `osvbng-up.service`: `ExecStartPre` copies our `frr-daemons` over
 `/etc/frr/daemons` (the frr package's conffile; ours runs the daemons

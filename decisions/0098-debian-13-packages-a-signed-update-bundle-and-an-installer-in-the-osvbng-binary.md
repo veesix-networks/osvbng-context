@@ -249,3 +249,29 @@ and turning transparent hugepages off, as other dataplane installers
 do. None of them was measured to cost a frame here, and each is one
 more thing the installer changes on a host; they wait for a
 measurement that asks for them.
+
+## Amendment (2026-12-19, Brandon): removing the dataplane package stops the user plane and takes its devices
+
+Point 2 says a maintainer script never starts, stops or restarts a
+daemon. That is about an install and an update, where the update tool
+decides what restarts. It left removal with no script at all: `apt-get
+remove osvbng-dataplane` took the files from under a user plane that
+went on running, and since ADR 0120 made the kernel devices of the
+dataplane persistent, the `dataplane` namespace and every device in
+it stayed on the host for good (osvbng #780). On a host the namespace
+is the host's own; in a container it is the container's and goes with
+it, so only this shape leaks.
+
+`osvbng-dataplane` gets a `prerm` that acts on `remove` and on nothing
+else: it stops and disables `osvbng-up.service` and deletes the
+`dataplane` namespace, which takes every device made in it with its
+addresses and routes. This is ADR 0120 point 11's "a user plane that
+is stopped for good removes its own" for a packaged host: removing the
+package is what stopped for good means there. An upgrade calls the
+same script with another argument and it does nothing, so point 2
+stands for everything but removal. A step of it that fails stops the
+removal.
+
+Not taken: deleting the namespace when the unit stops, which would
+lose the devices on every restart of the unit against ADR 0120; an
+`osvbng uninstall` command, which leaves `apt-get remove` as it was.

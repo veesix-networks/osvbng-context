@@ -17,7 +17,8 @@ this document with what it closes.
 | Persistent mirror taps (linux-cp `persistent-taps`); an interface up before its pair, so no down is copied onto a device that is there; a loopback made with its device's address | osvbng-vpp patch 0016; osvbng `launch.go` renderStartupConf, `entities.go` applyCoreInterface and reconcileCoreIf, `mirror.go` deviceMAC | DRI-1, ADR 0120 points 1, 9, 10 | done |
 | The carrier holder: one detached queue of each mirror tap, for the agent's life | osvbng `internal/kernelnet/taps.go` HoldTap, `mirror.go` holdTap | DRI-2 | done |
 | A failed relaunch: a launch that fails, or a VPP that dies before it has run `HealthyLife` (two minutes), lets every held carrier go, and the routing stack sees its links down | osvbng `driver.go` Run, `mirror.go` carrierLost | DRI-7, DRI-8, ADR 0120 point 7 and amendment point 1 | done |
-| A device follows its mirror entity: removed with its pair, and swept after a restore that left nothing pending | osvbng `mirror.go` dropDevice, SweepMirrorDevices; `internal/agent/agent.go` OnDataplaneEpoch | ADR 0120 point 11 and amendment point 2 | done, but for a user plane stopped for good |
+| A device follows its mirror entity: removed with its pair, and swept after a restore that left nothing pending | osvbng `mirror.go` dropDevice, SweepMirrorDevices; `internal/agent/agent.go` OnDataplaneEpoch | ADR 0120 point 11 and amendment point 2 | done |
+| A user plane stopped for good removes its devices: on a packaged host the package's removal deletes the namespace; in a container the namespace is the container's and goes with it | osvbng `deploy/deb/dataplane.prerm`; tests/56-host-packages | ADR 0120 point 11, ADR 0098's amendment | done |
 | The lab case | osvbng tests/25-l3vpn `A VPP Restart On The Active Member Is No Event To The Routing Stack` | DRI-10 | done |
 
 ## What a restart costs today, after the first two pieces
@@ -299,8 +300,17 @@ later, as before this ADR.
   the default instance, where ospf has no neighbor in Full; ...",
   from the restore until the default instance's BGP was heard from
   again, 11 s after the second kill, and UP from then.
-- A user plane stopped for good leaves its devices. Nothing removes
-  them but the next agent's sweep.
+- Fixed (osvbng #780): a user plane stopped for good left its
+  devices. Where they are left depends on whose the namespace is. The
+  box's compose file and the chart run the supervisor in a container,
+  and the `dataplane` namespace is a mount of that container: a
+  persistent tap and a VRF device made there were gone from the host
+  when the container exited (tried with the user plane's image on the
+  host's network). A packaged host makes the namespace on the host,
+  and it outlived the unit and the package. Removing
+  `osvbng-dataplane` now stops the unit and deletes the namespace
+  (ADR 0098's amendment); a killed VPP and a restart of the unit
+  still keep every device with its index (tests/56).
 - Not searched far: two web searches found no earlier attempt at
   persistent linux-cp taps on vpp-dev or in VyOS's queue.
 
