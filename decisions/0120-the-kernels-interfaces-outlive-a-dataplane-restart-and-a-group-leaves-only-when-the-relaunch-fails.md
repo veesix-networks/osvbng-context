@@ -240,3 +240,26 @@ Point 6 also replaces ADR 0118's point 8: a new dataplane life no
 longer withdraws the sessions' kernel routes before it reprograms.
 They stay advertised with the rest, and a session the new life cannot
 take loses its routes at the restore's commit.
+
+## Amendment (2026-12-19): a VRF fed by the default instance waits for it
+
+The first amendment's point 3 left readiness alone until it was
+measured, and asked for one rule for every protocol if a rule was
+needed. It was measured: a VRF with a BGP process and no neighbour of
+its own (fed by the default instance's VPN sessions, ADR 0057) was
+connected on the evidence of a dynamic route in its table (ADR 0066
+point 2), and with the kernel's routes now outliving the dataplane
+that evidence is there when the sessions it came over are not. After a
+young VPP's death the member reported its group UP 3 ms after the
+restore.
+
+So: a VRF with nothing of its own to wait for, on a user plane whose
+default instance has BGP neighbours, is connected when its table holds
+a dynamic route and the default instance's protocols have converged,
+by the default instance's rules (ADR 0066, and since ADR 0120 point 12
+a BGP neighbour heard from in this dataplane life). Its reason is the
+default instance's, named as such. This amends ADR 0066 point 2 for
+that case. It is one rule for whatever feeds a VRF, not a rule a
+protocol, and it adds no timer: the member is ready at the event that
+makes it so, the default instance's own convergence.
+

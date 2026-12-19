@@ -269,13 +269,20 @@ later, as before this ADR.
 
 **Found, not fixed** (the amendment's point 3: measured first):
 
-- A VRF with no BGP neighbour of its own is connected on the evidence
-  of a dynamic route in its table (ADR 0066). Those routes now stay
-  in the kernel, so after the young VPP's death above the member
-  reported its group UP 3 ms after the restore, while OSPF and LDP in
-  the default instance were still coming back. The group was active
-  there and stayed; a move onto the member in that window would not
-  have been held.
+- Fixed (osvbng #775, ADR 0120's second amendment): a VRF with no BGP
+  neighbour of its own was connected on the evidence of a dynamic
+  route in its table (ADR 0066). Those routes now stay in the kernel,
+  so after the young VPP's death above the member reported its group
+  UP 3 ms after the restore, while OSPF and LDP in the default
+  instance were still coming back; a move onto the member in that
+  window would not have been held. Such a VRF now waits for the
+  default instance, by the default instance's own rules and with its
+  reason (`internal/routing/frr/converge.go`, `waits.fed`). Measured
+  on tests/25 through two kills of a young VPP: the group read
+  NOT_READY, "network instance customer-a is not connected: fed by
+  the default instance, where ospf has no neighbor in Full; ...",
+  from the restore until the default instance's BGP was heard from
+  again, 11 s after the second kill, and UP from then.
 - A user plane stopped for good leaves its devices. Nothing removes
   them but the next agent's sweep.
 - Not searched far: two web searches found no earlier attempt at
