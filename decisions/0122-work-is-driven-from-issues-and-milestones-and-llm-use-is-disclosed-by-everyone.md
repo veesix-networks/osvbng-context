@@ -1,6 +1,6 @@
 # ADR 0122 - Work is driven from issues and milestones, the issue is the handover, and LLM use is disclosed by everyone
 
-- Status: Accepted (2026-12-19, Brandon in session and through the question tool: disclosure as a section of every pull request and issue, binding the maintainers too, the v0-era issues closed with a note each, four items confirmed for 1.2.0)
+- Status: Accepted, point 6 amended the same day (2026-12-19, Brandon in session and through the question tool: disclosure as a section of every pull request and issue, binding the maintainers too, the v0-era issues closed with a note each, four items confirmed for 1.2.0)
 - Date: 2026-12-19
 - Deciders: Brandon
 - Amends: 0024 (point 1: an issue is the unit of work and its record, not only the intake), 0095 (point 2: the queue and the handover leave osvbng-internal)
@@ -73,9 +73,13 @@ and every pull request and issue says whether an LLM was used.**
 6. **LLM use is disclosed by everyone.** Every pull request and
    every issue carries an "LLM use" section. It says either that no
    LLM was used, or what one was used for, with the author's
-   statement that they understand the problem and every line of the
-   change, that the decisions in it are theirs, and that they can
-   explain any part of it to a reviewer. The pull request gate
+   statement that they understand the problem and the goal, that
+   they directed the decisions that led to the change, and that they
+   can explain to a reviewer why it is built the way it is. Nobody is
+   asked to recite the code line by line (amended the day it was
+   written, Brandon: reading a language is no longer the obstacle;
+   what the author owes is the decision process, what the model was
+   asked for and the goal). The pull request gate
    refuses a description without exactly one of the two lines. A
    comment posted by an agent says on whose behalf. This binds the
    maintainers as it binds any contributor.
@@ -84,9 +88,10 @@ and every pull request and issue says whether an LLM was used.**
    project's voice whoever wrote it, and commits carry no attribution
    trailer, no co-author line and no session link. Disclosure lives
    in the pull request and the issue, where a reviewer reads it.
-8. **A reviewer may ask.** Where the statement in point 6 does not
-   hold up under a question, the pull request waits until its author
-   can answer. Using an LLM is never the objection; not understanding
+8. **A reviewer may ask.** What problem a part solves, why this
+   approach and not another, what the model was asked for. Where the
+   statement in point 6 does not hold up under such a question, the
+   pull request waits until its author can answer. Using an LLM is never the objection; not understanding
    the change is.
 
 ## Consequences
