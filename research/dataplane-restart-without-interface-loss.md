@@ -128,8 +128,8 @@ operator's choice of timers and the agent's speed.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| DRI-1 | A dataplane restart deletes no kernel interface of the user plane: every mirror keeps its name, its ifindex, its addresses and the routes through it | this note, experiment 1 | open | - |
-| DRI-2 | While the dataplane is away the mirrors keep their carrier, so the routing stack is told of no interface event | this note, experiment 2 | open | - |
+| DRI-1 | A dataplane restart deletes no kernel interface of the user plane: every mirror keeps its name, its ifindex, its addresses and the routes through it | this note, experiment 1 | done | TestADeviceIsRemovedWithItsMirror, TestSweepRemovesTheDevicesOfNoInterface; observed: tests/25 `A VPP Restart On The Active Member Is No Event To The Routing Stack` (nothing deleted in the kernel across the kill) |
+| DRI-2 | While the dataplane is away the mirrors keep their carrier, so the routing stack is told of no interface event | this note, experiment 2 | done | TestAMirrorTapsCarrierIsHeld; observed: the same case (no carrier loss) |
 | DRI-3 | The agent relaunches the dataplane when its process exits, at once: no probe has to time out first and no backoff is slept for a first failure | this note, the agent's rows | done | TestAVPPThatDiesEndsTheAttachmentAtOnce, TestProcessGoneClosesWhenTheProcessEnds, TestFileAppearsClosesWhenTheFileIsMade, TestRetryBacksOffDoublesAndResetsAfterAHealthyRun; observed on tests/25-l3vpn: `vpp launched` 0.4 ms after `vpp ended`, 3.73 s before (design/dataplane-restart.md) |
 | DRI-4 | A new dataplane life resolves every handle it programs from names, never from a value of the life before: a sw_if_index, a pool or vec index, a tap's VPP-side index and a fib index are all new, and only the kernel's ifindex is the same | osvbng rule 5; Brandon, 2026-12-18 | open | - |
 | DRI-5 | No subscriber or session is programmed in the new life before the interface, circuit and table it names exist there; an entity whose dependency is missing waits and is not applied against a guess | osvbng rule 5; Brandon, 2026-12-18 | open | - |
@@ -137,7 +137,7 @@ operator's choice of timers and the agent's speed.
 | DRI-7 | No prefix is attracted to a dataplane that cannot forward it for longer than the dataplane is away: what the routing stack keeps advertising through the restart is said and bounded, per kind of prefix (a pool, a session's own route, a VPN label) | this note, "What survival changes" | open | - |
 | DRI-8 | Where the operator's liveness timers are shorter than the restart, the protocols fail as configured and the member is left by its group as today; survival is never bought by lengthening a timer | osvbng rule 14 | open | - |
 | DRI-9 | An LSR's hello carries the same capability from its first to its last (rfc7552 6.1.1); a session is never left half-open by the member's own action | rfc7552 sec 6.1.1; rfc5036 sec 2.5 | open | - |
-| DRI-10 | Every second of a restart is measured by a lab case that fails when one appears that nobody put there | osvbng rule 14 | open | - |
+| DRI-10 | Every second of a restart is measured by a lab case that fails when one appears that nobody put there | osvbng rule 14 | done | Observed: tests/25 `A VPP Restart On The Active Member Is No Event To The Routing Stack`, which reads the kernel's events, both ends of the LDP and BGP sessions and the KEEPALIVE counters across a kill |
 | DRI-11 | The product puts no timer of its own on a failover or a recovery path: every step is started by the event that makes it possible (a process exit, an interface or pair existing, a restore ending), and the only timers in play are the protocol timers the operator configured | Brandon, 2026-12-18; osvbng rule 14 | open | - |
 
 ## Options, and what each costs

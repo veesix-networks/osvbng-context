@@ -14,11 +14,11 @@ this document with what it closes.
 | One LDP capability from the first hello to the last | osvbng `internal/routing/frr/render.go` renderLdp | DRI-9 | done |
 | A BGP neighbour counts toward readiness once heard from in this dataplane life | osvbng `internal/routing/frr/converge.go` DataplaneBack, bgpConverged; `internal/agent/agent.go` OnDataplaneEpoch | ADR 0120 point 12 | done |
 | Whether a session that outlived a long outage still reads as connected once the interfaces are kept: measured then, and answered with one rule for every protocol if it does | - | ADR 0120 amendment, point 3 | open |
-| Persistent mirror taps, a pair that attaches to an existing device, no state written to it until the interface is as the mirror asks | osvbng-vpp, two patches to linux-cp | DRI-1, ADR 0120 points 1, 9, 10 | open |
-| The carrier holder | osvbng `internal/dataplane/vpp` beside mirror.go | DRI-2 | open |
-| A failed relaunch said by the member, and its groups free to leave: a launch that fails, a VPP that dies in its restore, a second death inside the healthy window | osvbng agent and driver; the CP's existing promotion | DRI-7, DRI-8, ADR 0120 amendment point 1 | open |
-| A device follows its mirror entity: removed with it, and by the restore when the entity went while the dataplane was away | osvbng `internal/dataplane/vpp` mirror reconcile, the UP's stop | ADR 0120 point 11 and amendment point 2 | open |
-| The lab case that measures the seconds | osvbng tests/25-l3vpn and tests/12-routing | DRI-10 | open |
+| Persistent mirror taps (linux-cp `persistent-taps`); an interface up before its pair, so no down is copied onto a device that is there; a loopback made with its device's address | osvbng-vpp patch 0016; osvbng `launch.go` renderStartupConf, `entities.go` applyCoreInterface and reconcileCoreIf, `mirror.go` deviceMAC | DRI-1, ADR 0120 points 1, 9, 10 | done |
+| The carrier holder: one detached queue of each mirror tap, for the agent's life | osvbng `internal/kernelnet/taps.go` HoldTap, `mirror.go` holdTap | DRI-2 | done |
+| A failed relaunch: a launch that fails, or a VPP that dies before it has run `HealthyLife` (two minutes), lets every held carrier go, and the routing stack sees its links down | osvbng `driver.go` Run, `mirror.go` carrierLost | DRI-7, DRI-8, ADR 0120 point 7 and amendment point 1 | done |
+| A device follows its mirror entity: removed with its pair, and swept after a restore that left nothing pending | osvbng `mirror.go` dropDevice, SweepMirrorDevices; `internal/agent/agent.go` OnDataplaneEpoch | ADR 0120 point 11 and amendment point 2 | done, but for a user plane stopped for good |
+| The lab case | osvbng tests/25-l3vpn `A VPP Restart On The Active Member Is No Event To The Routing Stack` | DRI-10 | done |
 
 ## What a restart costs today, after the first two pieces
 
@@ -218,7 +218,80 @@ Not run: a routed sub-interface in a VRF peering with a CE on a pair,
 and a session's kernel route across the restart. Neither has a lab
 today.
 
-The experiment's ordering is not the fix: a device that does not
-exist yet would be left down, which is why the mirror comes first.
-The fix is in linux-cp, where a pair that attaches to an existing
-device takes its state as it is.
+Written here first: "the experiment's ordering is not the fix, a
+device that does not exist yet would be left down". That was wrong,
+and the source says so: `lcp_itf_pair_create` copies the interface's
+admin state to the host device as it makes the pair, for a new device
+as for one that is there. So the ordering is the fix and it is the
+driver's: an interface is brought up before its pair (As built).
+
+## As built (2026-12-19)
+
+osvbng-vpp #70 and the osvbng change that pins it.
+
+**How little linux-cp needed.** One option. The tap driver already
+has `TAP_FLAG_PERSIST`, a pair that opens the name of a persistent
+tap is given the device, and a sub-interface's pair already takes a
+VLAN device that exists. The rest is the driver's and the agent's.
+
+**The driver's four parts** (`internal/dataplane/vpp/mirror.go`):
+
+- *Up before the pair.* `reconcileCoreIf` took the admin state last;
+  it is now taken before `reconcileMirror`, for an interface the
+  driver made (a loopback, a vlan uplink). The port's own interface
+  was up already, which is why the first proof saw only loopbacks and
+  the sub-interface go down.
+- *The carrier.* `holdTap` on every reconcile of a mirrored interface
+  with a tap of its own, and of the port's tap under a vlan uplink,
+  so a pair adopted from a running VPP by a new agent is held too.
+  The queues are the agent life's and are not emptied with the
+  registry.
+- *Removal.* `dropDevice` with the pair's delete, since linux-cp's
+  leaves a persistent device; `SweepMirrorDevices` after a restore,
+  asked by the agent only when nothing is pending, keeping every
+  device a core interface or a port of this life could own.
+- *A failed relaunch.* `carrierLost` closes every held queue when the
+  launch fails or the VPP that died had run less than `HealthyLife`.
+  It is ADR 0120's point 7 done at the layer the whole ADR works at:
+  the member does not tell each protocol to withdraw, it lets its
+  links go down and each protocol does what it does for a dead link.
+  The operator's own `restart-dataplane` never lets go.
+
+**Measured, by the product alone** (tests/25, VPP killed on the active
+member under traffic, the attachment older than two minutes): no link
+down, no carrier loss and nothing deleted in the kernel; LDP with the
+P and BGP with the PE unbroken on both ends; each end reads the
+other's KEEPALIVEs again, four of them, more than the 9 s hold spans;
+the group stays, the labels are back, no session flapped. A VPP
+killed 90 s into its life: `mirror taps' carrier released`, three
+taps NO-CARRIER, relaunched after the 1 s backoff, LDP back 15 s
+later, as before this ADR.
+
+**Found, not fixed** (the amendment's point 3: measured first):
+
+- A VRF with no BGP neighbour of its own is connected on the evidence
+  of a dynamic route in its table (ADR 0066). Those routes now stay
+  in the kernel, so after the young VPP's death above the member
+  reported its group UP 3 ms after the restore, while OSPF and LDP in
+  the default instance were still coming back. The group was active
+  there and stayed; a move onto the member in that window would not
+  have been held.
+- A user plane stopped for good leaves its devices. Nothing removes
+  them but the next agent's sweep.
+- Not searched far: two web searches found no earlier attempt at
+  persistent linux-cp taps on vpp-dev or in VyOS's queue.
+
+**The sessions' kernel routes stay too** (ADR 0120 point 6, which
+replaces ADR 0118 point 8). A new dataplane life used to withdraw
+every session's route from the kernel and write it back after the
+restore, which cost nothing while FRR lost its interfaces anyway. With
+the interfaces kept it would have been a BGP withdrawal and a new
+advertisement a route on every restart. The agent no longer withdraws:
+the restore hands each session's routes over unchanged, the routing
+driver's sync finds nothing to write, and only a session the new life
+could not take loses its own (`Agent.dropUnrestoredSessionRoutes`).
+tests/13 "A VPP Restart On The Active Member Keeps The Group And Its
+Routes" samples the core through the kill: the path from the member
+at every half second for 12 s, no kernel write, the group in place.
+That case used to assert the opposite, the group promoted to the
+other member, which was the behaviour before this ADR.
