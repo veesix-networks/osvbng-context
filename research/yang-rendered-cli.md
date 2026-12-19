@@ -5,7 +5,7 @@
   allowed the ability to render it like a real CLI", after the first
   run of tests/70-reconfiguration)
 - Phase 1 step or work package: outside the M2 queue, opened by Brandon
-- Feeds ADRs: none yet
+- Feeds ADRs: 0121
 
 ## Question
 
@@ -211,3 +211,8 @@ removed for `show`, and YCLI-2 keeps removed.
 Brandon's answers to options 1 to 5, then the ADR and the design, then
 code. YCLI-4's datastore half (deleting one leaf-list entry) and
 YCLI-7 are defects with or without a new grammar and can land first.
+
+Answered 2026-12-19 (ADR 0121): verb first; `config` and `state`
+elided; one-shot and a shell; edit modes in the first version, against
+this note's recommendation to leave them for later; a leaf-list edited
+an entry at a time; the two defects fixed first.
