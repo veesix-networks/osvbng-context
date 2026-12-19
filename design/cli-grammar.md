@@ -25,6 +25,7 @@ what it closes.
 | A show of a large list is bounded | osvbng `internal/cli/show.go`, the CP's Get | YCLI-9 | open, shaped by YCLI-12 |
 | No show that pauses forwarding without a confirmation | osvbng `internal/cp/show.go`, `internal/cli/show.go` | YCLI-11 | open |
 | Every action of the model as a command: `request` | osvbng `internal/cli/request.go`; `TestEveryActionIsRequestedByItsWords`, `TestRequest`; tests/73 and tests/74 | YCLI-2, ADR 0121's third amendment | done (osvbng #768) |
+| Packs of aliases: install, list, show, remove, the expansion before the resolver | osvbng `internal/cli/pack.go`; `TestAPackIsInstalledKeptAndUsed`, `TestTwoPacksThatGiveOneWordAreRefused`, `TestAPackIsCheckedBeforeItIsKept`; tests/27 | ADR 0121's fourth amendment | done (osvbng #771) |
 | The lab cases | osvbng tests/27-cli-config; the guides' engineer suites | all | open |
 
 ## What a show costs today (YCLI-12)
@@ -271,6 +272,41 @@ below it under which an action lies, so `request ?` shows the parts of
 the model that can be asked to do something and nothing else; `?`
 after an action lists its input leaves. The four short verbs of
 action.go are unchanged and are the same RPC.
+
+## Packs
+
+ADR 0121's fourth amendment. What other systems do, read for it:
+SR Linux's `environment alias "<name>" "<command>"` makes a name stand
+for a whole command, with `{}` as an unnamed and `{name}` as a named
+optional argument, and keeps aliases with the rest of the CLI
+environment in `~/.srlinuxrc` for a user and
+`/etc/opt/srlinux/srlinux.rc` for everyone, the second loaded first
+(Nokia SR Linux System Management Guide 25.7, "CLI interface":
+"Configuring command aliases" and the environment sections). It has
+no notion of a pack; the unit of sharing there is the rc file.
+
+Here an alias is narrower and a pack is a unit:
+
+- `alias <word> [{argument}...] = <words>`, one word, its arguments
+  required and in order. `expandAlias` replaces a first word that is
+  an alias, with the arguments after it, by what it stands for, in
+  `Run` before `?`, the resolver or a request reads the words. Nothing
+  downstream knows.
+- A pack is `name`, an optional `description` and its aliases, a
+  line each. `check` holds it to the model at install and at every
+  load: no alias is a command of the CLI, a view or a top word of the
+  model, and what each stands for resolves, to write or to show.
+- The user's directory is the operating system's configuration
+  directory under `osvbng/packs`, or `OSVBNG_PACKS` (a container
+  mounts one); the site's is `/etc/osvbng/packs`. A pack is the file
+  `<name>.pack` there.
+- Two packs with one alias, and a pack that no longer fits the model
+  after an upgrade, stop every command that takes words with the
+  reason, and no other command. `?` at the top lists the aliases with
+  their pack.
+
+Left for the shell, when it is built: an alias as the first word of
+`edit`, and Tab over alias names.
 
 ## Found, and not in this design
 
