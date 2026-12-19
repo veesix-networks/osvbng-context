@@ -1,6 +1,6 @@
 # ADR 0122 - Work is driven from issues and milestones, the issue is the handover, and LLM use is disclosed by everyone
 
-- Status: Accepted, point 6 amended the same day (2026-12-19, Brandon in session and through the question tool: disclosure as a section of every pull request and issue, binding the maintainers too, the v0-era issues closed with a note each, four items confirmed for 1.2.0)
+- Status: Accepted, points 3 and 6 amended the same day (2026-12-19, Brandon in session and through the question tool: disclosure as a section of every pull request and issue, binding the maintainers too, the v0-era issues closed with a note each, four items confirmed for 1.2.0)
 - Date: 2026-12-19
 - Deciders: Brandon
 - Amends: 0024 (point 1: an issue is the unit of work and its record, not only the intake), 0095 (point 2: the queue and the handover leave osvbng-internal)
@@ -57,6 +57,13 @@ and every pull request and issue says whether an LLM was used.**
    is stated well enough to start. `status: blocked` and `status:
    needs decision` say why an issue is not moving; `from: outside`
    marks a report from someone who is not a maintainer.
+   The board also holds the order (amended the day it was written,
+   Brandon: an order written down anywhere else goes stale the
+   moment someone takes an item). Every item has a rank, shown by a
+   view grouped by milestone; the next issue is the top Ready item
+   of the earliest open release milestone. Taking one moves it to In
+   progress and leaves the rest where they are. Only Brandon
+   reorders inside a release milestone.
 4. **The issue is the handover.** A session, a maintainer's or a
    contributor's, comments on its issue when it starts, when it is
    blocked (with what was tried) and when it stops (what merged, what
