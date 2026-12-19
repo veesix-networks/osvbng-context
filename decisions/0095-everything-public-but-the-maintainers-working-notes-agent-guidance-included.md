@@ -1,6 +1,7 @@
 # ADR 0095 - Everything is public but the maintainers' working notes, the agent guidance included
 
-- Status: Accepted
+- Status: Accepted, point 2 amended by 0122 (the queue and the handover
+  are the tracker's; osvbng-internal keeps the test environment only)
 - Date: 2026-12-07
 - Deciders: Brandon
 

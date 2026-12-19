@@ -20,10 +20,11 @@ says how this repo is used.
   feature has one before code, from
   `research/0000-research-note-template.md`), the spec corpus under
   `research/specs/`, and study notes.
-- The session handover (`handoff.md`) and the queue between sessions
-  (`todo.md`) are the maintainers' own and live in their private
-  osvbng-internal repository with the test environment's details (ADR
-  0095); everything decided or designed is here, in public.
+- The queue is the milestones of osvbng's tracker and the handover
+  between sessions is the comments on each issue (ADR 0122). The
+  maintainers' private osvbng-internal repository holds only the test
+  environment's details (ADR 0095); everything decided or designed is
+  here, in public.
 - Changes land by PR here, then the consuming repo moves its submodule
   pin in its own PR. An ADR written in a session is pushed in that
   session, never left on a laptop.
