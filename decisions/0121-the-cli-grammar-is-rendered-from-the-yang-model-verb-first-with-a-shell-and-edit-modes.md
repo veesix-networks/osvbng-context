@@ -142,3 +142,23 @@ there is no such rule: two writable nodes of one name at a node fail
 the build as point 3 says, since there a rename is the only honest
 answer and nothing released depends on a name that does not exist yet.
 
+## Amendment (2026-12-19, Brandon): every action of the model is a command
+
+The CLI ran four actions, each registered by hand (`clear subscriber`,
+`clear circuit`, `announce`, `nat reverse`); the rest took NETCONF or
+the Action RPC. The guides' suites met it twice in a day: restarting a
+dataplane with new launch settings and clearing an L2TP tunnel had no
+command, and the pages said to use another interface. That is the
+defect this ADR removed for configuration, left in place for actions.
+
+So: `request <words> <action> [<input> <value>]... [-m text]` runs any
+action the built-in modules declare, on the node the words name. The
+words are walked as `show` walks them, since an action may sit under
+state; the input is leaf and value pairs typed by the schema; `-m` is
+the action's message where it has one; `?` lists a node's actions and
+an action's input. A module's new action is a command with no CLI
+code, and a test over every built-in action holds the rule. `request`
+is the verb because an action asks the system to do something and
+changes no configuration, and because the word is the one operators
+of other systems already type for that. The four short verbs stay.
+

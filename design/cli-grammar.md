@@ -24,6 +24,7 @@ what it closes.
 | Completion for bash | osvbng `internal/cli/complete.go` (`completion bash`) | YCLI-5 | open |
 | A show of a large list is bounded | osvbng `internal/cli/show.go`, the CP's Get | YCLI-9 | open, shaped by YCLI-12 |
 | No show that pauses forwarding without a confirmation | osvbng `internal/cp/show.go`, `internal/cli/show.go` | YCLI-11 | open |
+| Every action of the model as a command: `request` | osvbng `internal/cli/request.go`; `TestEveryActionIsRequestedByItsWords`, `TestRequest`; tests/73 and tests/74 | YCLI-2, ADR 0121's third amendment | done (osvbng #768) |
 | The lab cases | osvbng tests/27-cli-config; the guides' engineer suites | all | open |
 
 ## What a show costs today (YCLI-12)
@@ -257,14 +258,22 @@ states: each show says whether it pauses forwarding, a test fails a
 show added without saying, and the CLI refuses one that does without
 `-acknowledge`.
 
+## Actions
+
+`request <words> <action> [<input> <value>]... [-m text]` (ADR 0121's
+third amendment). The words are walked as `show` walks them, state
+included, and stop at the first word the node does not offer as a
+container or a list: that word is the action, looked up in the
+schema's own list of the node's actions. What follows is the action's
+input, a leaf and its value at a time, each typed by the schema as a
+`set`'s value is. `?` after a node lists its actions and the words
+below it under which an action lies, so `request ?` shows the parts of
+the model that can be asked to do something and nothing else; `?`
+after an action lists its input leaves. The four short verbs of
+action.go are unchanged and are the same RPC.
+
 ## Found, and not in this design
 
-- The CLI has a verb for two actions, `clear` and `announce`.
-  `restart-dataplane` on a user plane and `clear` on an L2TP tunnel are
-  reached only through the management service's Action call or
-  NETCONF, which an operator of one box has to learn to restart a
-  dataplane. Whether every YANG action renders as a command, as every
-  node does, is a decision of its own.
 - `validate`, the candidate checked without committing, is an RPC the
   CP has and the CLI has no verb for.
 
