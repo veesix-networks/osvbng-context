@@ -1,8 +1,9 @@
 # RADIUS attribute maps
 
-Design for osvbng #833 (ADR 0123, research/radius-attribute-maps.md).
-osvbng #834 adds targets to the same list and rules to the shipped
-files; nothing else here changes for it.
+Design for osvbng #833 (ADR 0123, research/radius-attribute-maps.md)
+and #834 (ADR 0124), which adds the network instance and the QoS
+policy: four Veesix attributes, their targets, and the core's side
+below ("The instance and the QoS policy").
 
 ## The tree
 
@@ -125,6 +126,41 @@ Accounting-On excepted, which describes no session.
 | RAM-12 | `state.go` | TestRuleCountersAreInTheStateTree; tests/79 "Each Rule Counts What It Matched" |
 | RAM-13 | the session context, unchanged | tests/79 "The Mapped Values Hold Across A Switchover To up2", "The Mapped Values Hold Across A Switchover Back To up1" |
 | RAM-14 | `docs/config/radius/*.json` | TestShippedAttributeMapFilesLoad; tests/79 "The Shipped Cisco And Juniper Files Import With The CLI" |
+| RAM-15 | `pipeline/framed.go` refuseInstance | TestNetworkInstanceIsACheckOnThePool; tests/79 "The Mapped VRF And Policers Reach Both Members", "A VRF The Session's Pool Is Not In Refuses The Session By Name" |
+| RAM-16 | `pipeline/dynauth.go` withInstance, the context's `network_instance` | TestARequestNamingAnInstanceMatchesByIt; tests/79 "A CoA Matched By vrf-id And The Address Changes The Policer On Both Members" |
+| RAM-17 | `pipeline/qos.go` sessionQos, refuseAaaQos; `dynauth.go` Change | TestAaaQosPolicyReplacesTheProfiles, TestAaaQosPolicyIsRefusedByName; tests/79 "The Mapped VRF And Policers Reach Both Members" |
+| RAM-18 | `aaa/radius/accept.go` | TestAcceptReadsTheInstanceAndTheQosPolicy |
+| RAM-19 | `aaa/radius/das.go` readRequest | TestTheRequestTablesTakeTheInstanceAndTheQosPolicy |
+| RAM-20 | `aaa/radius/attrmap.go` targets, the shipped files | TestTheInstanceAndQosTargetsTranslate, TestShippedAttributeMapFilesLoad; tests/79 "The Mapped Values Hold Across A Switchover To up2", "... Back To up1" |
+
+## The instance and the QoS policy (osvbng #834, ADR 0124)
+
+- `aaa/radius/accept.go`: Veesix-Network-Instance (9),
+  -Upstream-Policer (10), -Downstream-Policer (11),
+  -Downstream-Scheduler (12) onto `AuthResult.NetworkInstance`,
+  `UpstreamPolicer`, `DownstreamPolicer`, `DownstreamScheduler`,
+  checked against the view's instances, policers and scheduler
+  profiles; ignored and counted with a tunnel set.
+- `aaa/radius/das.go`: 9 identifies in both tables (`Match.NetworkInstance`);
+  10 to 12 are CoA changes (`Change.UpstreamPolicer` and the rest),
+  401 in a Disconnect; `pipeline.ErrUnknownQos` is 407.
+- `pipeline/framed.go` refuseInstance at the Authenticate stage after
+  refusePools: the instance named against each family's pool
+  (`poolInstance`), counted `network-instance-refused`.
+- `pipeline/qos.go`: `sessionQos(aaa_qos, profile)` is the profile with
+  the layer over it, read by the entity's services, refuseQos (the
+  capability gate), the subscriber state's qos block and
+  discardUnpolicedRates; refuseAaaQos at admission, counted
+  `aaa-qos-refused`.
+- `pipeline/dynauth.go`: Change validates the names, refuses a
+  scheduler with no rate for any matched session before anything is
+  written, and applyChange writes `aaa_qos`, one downstream treatment
+  clearing the other; Change and Disconnect render a match's instance
+  through the view (`withInstance`) and match the context's
+  `network_instance`.
+- `journal.proto`: SessionContext `network_instance` (63), set from the
+  binding's vrf_id with the addresses at Commit and refreshAddresses,
+  and `aaa_qos` (64, message AaaQos).
 
 ## Resilience
 

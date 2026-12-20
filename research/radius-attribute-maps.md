@@ -5,7 +5,7 @@ Written before implementation, per ADR 0024.
 - Issue: osvbng #833 (the maps), osvbng #834 (the network instance
   and QoS policy targets, which extend the same mechanism)
 - Phase 1 step or work package: none, a 1.1.0 feature
-- Feeds ADRs: 0123
+- Feeds ADRs: 0123, 0124
 
 ## Question
 
@@ -71,6 +71,12 @@ not for the ones another vendor's RADIUS already sends.
 | RAM-12 | Each rule's state shows how often it matched, was shadowed, was unusable and was omitted, so a rule that never matches is visible | ADR 0123 point 7 | done | `state.go` the rule counters; `TestRuleCountersAreInTheStateTree`; tests/79-radius-attribute-maps "Each Rule Counts What It Matched" |
 | RAM-13 | The mapped values are AuthResult fields like the native ones, captured at admission and projected to every member: a session admitted through a map keeps its mapped pool, profile and DNS across a switchover in both directions, and a CoA through the map lands on both members with the group Active on either | TR-459 4.4; rule 10 | done | the session context, unchanged; tests/79-radius-attribute-maps "The Mapped Values Hold Across A Switchover To up2", "The Mapped Values Hold Across A Switchover Back To up1" |
 | RAM-14 | The shipped attribute map files load through the schema and the verifier over a minimal configuration, and every number and key in them is one the vendor reference names | ADR 0123 point 8 | done | `docs/config/radius/cisco.json`, `juniper.json` against research/specs/vendors/radius-vendor-attributes.md (the table above); `TestShippedAttributeMapFilesLoad`; tests/79-radius-attribute-maps "The Shipped Cisco And Juniper Files Import With The CLI" |
+| RAM-15 | A provider's network instance is a check on the pools the session draws from, never a selection: every family with a pool (the Accept's or the profile's for the session's group) draws from one in it, or the admission is refused by name with the pool and its instance; an instance the configuration lacks, or a session with no pool, is refused | rule 8a; ADR 0124 point 2 | done | `pipeline/framed.go` refuseInstance at the Authenticate stage, counted `network-instance-refused`; `TestNetworkInstanceIsACheckOnThePool`; tests/79-radius-attribute-maps "The Mapped VRF And Policers Reach Both Members", "A VRF The Session's Pool Is Not In Refuses The Session By Name" |
+| RAM-16 | The instance a Disconnect-Request or CoA-Request names identifies the session beside its address: only sessions routed in it match, a name no instance has matches nothing (503), and the instance of a live session never changes | rfc5176 3; ADR 0124 point 3 | done | `pipeline/dynauth.go` Match.withInstance over the context's `network_instance`; `TestARequestNamingAnInstanceMatchesByIt`, `TestTheRequestTablesTakeTheInstanceAndTheQosPolicy`; tests/79-radius-attribute-maps "A CoA Matched By vrf-id And The Address Changes The Policer On Both Members" |
+| RAM-17 | A provider's QoS policy is a layer over the service profile's that every reader of the session's QoS sees: the upstream policer replaces the profile's, a downstream policer or scheduler replaces its downstream treatment, the rate layer applies over the result; a name the configuration lacks, a downstream policer and scheduler together, or a scheduler with no rate is refused at admission and 407 in a CoA, which otherwise replaces the layer's names, one downstream treatment clearing the other | ADR 0124 point 4; ADR 0060 points 4, 7 | done | `pipeline/qos.go` sessionQos, refuseAaaQos, `dynauth.go` Change; `TestAaaQosPolicyReplacesTheProfiles`, `TestAaaQosPolicyIsRefusedByName`; tests/79-radius-attribute-maps "The Mapped VRF And Policers Reach Both Members", "A CoA Matched By vrf-id And The Address Changes The Policer On Both Members" |
+| RAM-18 | An Accept's Veesix-Network-Instance and QoS policy names are read onto the AuthResult, a name the configuration lacks refusing it, and ignored and counted with a usable tunnel set | rule 8a; ADR 0124 point 1; ADR 0079 point 14 | done | `aaa/radius/accept.go`; `TestAcceptReadsTheInstanceAndTheQosPolicy` |
+| RAM-19 | In a CoA-Request the QoS policy names are in the mutable set and the instance identifies; in a Disconnect-Request the instance identifies and the policy names are 401; an empty name is 407 as a change and 404 as an identification | rfc5176 3.5, 3.6 | done | `aaa/radius/das.go` readRequest; `TestTheRequestTablesTakeTheInstanceAndTheQosPolicy` |
+| RAM-20 | The attribute maps translate into the four new attributes, and the shipped files map Cisco's vrf-id and sub-qos-policy-in and -out and Juniper's Virtual-Router and Ingress- and Egress-Policy-Name to them; the instance and the policy are on the session context and every member across a switchover in both directions | ADR 0124 points 1, 5; rule 10 | done | `aaa/radius/attrmap.go` targets; `TestTheInstanceAndQosTargetsTranslate`, `TestShippedAttributeMapFilesLoad`; tests/79-radius-attribute-maps "The Mapped Values Hold Across A Switchover To up2", "The Mapped Values Hold Across A Switchover Back To up1" |
 
 ## Options the spec leaves open, and the choice
 
@@ -135,10 +141,27 @@ not for the ones another vendor's RADIUS already sends.
 | cisco | request and accounting Cisco-AVPair `circuit-id-tag=$circuit-id$`, `remote-id-tag=$remote-id$` | - | ASR9K guide 4.4.7 |
 | juniper | reply ERX-Primary-Dns, ERX-Secondary-Dns (INTEGER) | DNS_PRIMARY, DNS_SECONDARY | Juniper VSA table 26-4, 26-5 |
 | juniper | reply ERX-IPv6-Delegated-Pool-Name | PD_POOL | Juniper VSA table 26-161 |
+| cisco | reply Cisco-AVPair `vrf-id=` | NETWORK_INSTANCE | ASR9K guide No. 13 (osvbng #834) |
+| cisco | reply Cisco-AVPair `sub-qos-policy-in=`, `sub-qos-policy-out=` | UPSTREAM_POLICER, DOWNSTREAM_POLICER | ASR9K guide No. 15 (osvbng #834) |
+| juniper | reply ERX-Virtual-Router-Name, `default:` and bare | NETWORK_INSTANCE | Juniper VSA table 26-1, "logical system:routing instance" (osvbng #834) |
+| juniper | reply ERX-Ingress-Policy-Name, ERX-Egress-Policy-Name | UPSTREAM_POLICER, DOWNSTREAM_POLICER | Juniper VSA table 26-10, 26-11, "input/output policy name to apply to client interface" (osvbng #834; a Junos policy may hold filters, the docs say so) |
 
-Cisco's `vrf-id=` and `sub-qos-policy-in=`/`-out=` and Juniper's
-Virtual-Router (26-1) and Ingress-/Egress-Policy-Name (26-10, 26-11)
-have no target until osvbng #834.
+## osvbng #834: the instance and the QoS policy (ADR 0124)
+
+A session's instance is its pool's (the ipam module's network-instance
+leaf), and a subscriber profile's pools share one instance (the
+pool-instances verifier), so a RADIUS instance cannot choose a pool:
+it is checked against the pools the session draws from (RAM-15).
+Cisco's guide pairs `vrf-id` with the VRF's pool, refuses VRF
+transfer of a live session, and uses `vrf-id` beside
+Framed-IP-Address as the session key of a CoA (No. 13), so the
+instance identifies in a dynamic authorization request and never
+changes on a live session (RAM-16). The policers and the scheduler are
+names of the qos module's lists, a layer over the service profile's
+that every reader of a session's QoS sees (RAM-17); a scheduler needs
+a rate, as the profile's own does (ADR 0060 point 4). In a CoA the
+names are mutable (Juniper's 26-10 and 26-11 are CoA-capable in its
+table, Cisco's QoS policy-map is applied by CoA in the guide).
 
 ## v0 behavior and audited defects
 
