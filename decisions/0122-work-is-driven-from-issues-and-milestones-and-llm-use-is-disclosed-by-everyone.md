@@ -1,6 +1,6 @@
 # ADR 0122 - Work is driven from issues and milestones, the issue is the handover, and LLM use is disclosed by everyone
 
-- Status: Accepted, points 3 and 6 amended the same day (2026-12-19, Brandon in session and through the question tool: disclosure as a section of every pull request and issue, binding the maintainers too, the v0-era issues closed with a note each, four items confirmed for 1.2.0); point 3 amended again 2026-12-20 (Brandon in session, osvbng #835: the board admits triaged issues only)
+- Status: Accepted, points 3 and 6 amended the same day, point 9 added 2026-12-20 (2026-12-19, Brandon in session and through the question tool: disclosure as a section of every pull request and issue, binding the maintainers too, the v0-era issues closed with a note each, four items confirmed for 1.2.0); point 3 amended again 2026-12-20 (Brandon in session, osvbng #835: the board admits triaged issues only)
 - Date: 2026-12-19
 - Deciders: Brandon
 - Amends: 0024 (point 1: an issue is the unit of work and its record, not only the intake), 0095 (point 2: the queue and the handover leave osvbng-internal)
@@ -114,6 +114,19 @@ and every pull request and issue says whether an LLM was used.**
    statement in point 6 does not hold up under such a question, the
    pull request waits until its author can answer. Using an LLM is never the objection; not understanding
    the change is.
+9. **The tracker is reviewed every week** (added 2026-12-20,
+   Brandon, after the Inbox tripled in the tracker's first day:
+   sessions file what they find, only a maintainer places it, and
+   nothing said when). Mondays at 22:00 GMT, a meeting of the
+   maintainers at veesix ::networks for now, and of the contributors
+   who lead the project if it comes to that. A proposal is prepared
+   beforehand as an issue titled `Review, <date>`: a milestone or a
+   closure for every Inbox item, issues In progress or Blocked with
+   no word in seven days, the release in hand against main, and
+   `later` items main has overtaken or nobody has touched in three
+   months. The proposal changes nothing; the decisions are the
+   maintainers' and are applied after. An issue that affects the
+   release in hand is flagged when it is filed and does not wait.
 
 ## Consequences
 
