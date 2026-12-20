@@ -228,6 +228,18 @@ losing, with nothing holding the tester back, so:
   `node.sh restore` gives it back. A host with one node has nowhere
   to send it. What an installed host should do about it is osvbng
   #844.
+- What is left after both, and what the soak allows for it (Brandon,
+  2026-12-20, osvbng #845). With the buffer whole and the node's
+  memory clear the lab's nodes still discard about 80 frames a port
+  in one event every thirty to sixty minutes, both ports in the same
+  second, rx-miss 0: about one frame in 300 million, cause not found.
+  The card's `outbound_pci_stalled_wr` reads 1, 2, 3 and 4 per cent
+  at 10, 20, 30 and 38 Gb/s each way with nothing else running, and
+  the event's size is a pause in delivery slightly longer than the
+  buffer covers. The soak's bar is nothing lost; until #845 is closed
+  it passes with one frame in a hundred million a direction at the
+  ports and by the generator's count, no probe lost and no receive
+  queue missing a frame. The allowance is the issue's to take away.
 - The generator's own port discarding what the box sent it read as
   the box's loss. Its discards are read around each run and any is a
   run that is not the box's figure. Two changes made it keep up to
