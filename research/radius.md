@@ -446,6 +446,10 @@ resilience answers and the exit.
   in Called-Station-Id by default. No custom mapping machinery at
   step 4 (v0's three tiers, defaults.go:267-368, were the escape
   hatch for attributes the code did not name; ours names them).
+  Amended by ADR 0123 (2026-12-20, osvbng #833): an operator whose
+  RADIUS already speaks another vendor's attributes selects an
+  attribute map on the server group (research/radius-attribute-maps.md);
+  the native table is unchanged and still read first.
 - **Message-Authenticator, BlastRADIUS (RAD-60, RAD-61).** CVE-2024-
   3596 is the reason FreeRADIUS 3.2.5 added
   `require_message_authenticator` and `limit_proxy_state`
