@@ -197,11 +197,49 @@ losing, with nothing holding the tester back, so:
   link poll; neither was it (research/port-flow-control.md). The
   user plane restores the buffer on the ports it takes, and
   `node.sh flow-control-off` does on the generator's; the suite
-  refuses a run on a port that holds less than the whole. One
-  smaller discard on a single port has been seen since with the
-  buffer whole (osvbng #810), cause not yet found. The sampler
-  still reads the discards only around a trial: nothing was gained
-  by reading them inside one.
+  refuses a run on a port that holds less than the whole. The
+  sampler still reads the discards only around a trial: nothing was
+  gained by reading them inside one.
+- Nothing else's memory shares the user plane's NUMA node while a
+  run lasts (found 2026-12-20, osvbng #810). A ConnectX port writes
+  what it receives into the user plane's memory, and those writes
+  share that node's memory channels with everything else that
+  touches memory there. When something else takes the bandwidth the
+  card cannot hand frames to the host and discards them at the port,
+  `rx_discards_phy` with rx-miss 0, exactly as the short buffer did.
+  That was the soak's last sporadic loss, and its trigger on the lab
+  was a pull request's `make ci` or a build landing on the box node:
+  - Fourteen processes writing memory on the user plane's node from
+    the other socket's CPUs, for thirty seconds at 30 Gb/s each way:
+    143 million frames discarded a port. The same processes writing
+    the other node's memory: none.
+  - The repository's test binaries compiled and linked on the node
+    during the soak: discards in five builds of seven. Confined to
+    the other socket's CPUs and memory: none in nine. Unconfined
+    with only their memory held to the other node: none in seven.
+  - A lab node has three of its six memory channels a socket
+    populated (DL360 Gen10, three 32 GB DIMMs a processor), so half
+    the bandwidth a full one has; the card's
+    `outbound_pci_stalled_wr` reads 2 to 5 per cent at 30 to 38 Gb/s
+    each way with nothing else running.
+  `node.sh memory-away` holds every other unit's memory, the box's
+  control plane and Redis included, to the nodes the user plane is
+  not on (`AllowedMemoryNodes`), whatever isolated the CPUs, and
+  `node.sh restore` gives it back. A host with one node has nowhere
+  to send it. What an installed host should do about it is osvbng
+  #844.
+- What is left after both, and what the soak allows for it (Brandon,
+  2026-12-20, osvbng #845). With the buffer whole and the node's
+  memory clear the lab's nodes still discard about 80 frames a port
+  in one event every thirty to sixty minutes, both ports in the same
+  second, rx-miss 0: about one frame in 300 million, cause not found.
+  The card's `outbound_pci_stalled_wr` reads 1, 2, 3 and 4 per cent
+  at 10, 20, 30 and 38 Gb/s each way with nothing else running, and
+  the event's size is a pause in delivery slightly longer than the
+  buffer covers. The soak's bar is nothing lost; until #845 is closed
+  it passes with one frame in a hundred million a direction at the
+  ports and by the generator's count, no probe lost and no receive
+  queue missing a frame. The allowance is the issue's to take away.
 - The generator's own port discarding what the box sent it read as
   the box's loss. Its discards are read around each run and any is a
   run that is not the box's figure. Two changes made it keep up to
