@@ -187,13 +187,19 @@ losing, with nothing holding the tester back, so:
   not. The sampler reads it for each port a second and it is in the
   box's count; without it a ramp's lossy steps read as frames "in no
   counter of the box".
-- Reading those counters is not free. Asked every second through a
-  trial (`ethtool -S` on the kernel's side of a port DPDK holds), the
-  query cost frames now and then: a half hour at 30 Gb/s each way
-  lost between a few hundred and twenty thousand frames in one or two
-  moments, with nothing on the workers' CPUs in the kernel's trace at
-  those moments, and none once the sampler asked only while no trial
-  ran. A sample inside a trial carries the count from before it.
+- A port with pause off must hold its whole receive buffer
+  (corrected 2026-12-20, ADR 0115's amendment, osvbng #842). A
+  ConnectX card cuts a port's buffer from 262,016 to 20,352 bytes
+  when pause is turned off, and a half hour at 30 Gb/s each way then
+  lost a few hundred frames in one or two moments with nothing on
+  the workers' CPUs. That loss was first put down to the sampler
+  reading `ethtool -S` every second and then to the main thread's
+  link poll; neither was it (research/port-flow-control.md). The
+  user plane restores the buffer on the ports it takes, and
+  `node.sh flow-control-off` does on the generator's; the suite
+  refuses a box whose ports hold less than the whole. The sampler
+  still reads the discards only around a trial: nothing was gained
+  by reading them inside one.
 - The generator's own port discarding what the box sent it read as
   the box's loss. Its discards are read around each run and any is a
   run that is not the box's figure. Two changes made it keep up to
