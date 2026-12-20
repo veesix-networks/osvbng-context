@@ -83,6 +83,12 @@ is not told and has nothing to set.
     20,352 (10 million in four minutes at 30 Gb/s against a few
     hundred in half an hour); what the card does differently between
     the two was not found, and the product needs neither.
+  - With the buffer whole the soak lost nothing in one run and 195
+    frames in another: one discard on the access port alone, the core
+    port none, rx-miss 0, four minutes in. Before, an event was 300
+    to 570 frames on both ports at once. The short buffer is a cause
+    and not the only one; what is left is osvbng #810's and is not
+    understood at the time of writing.
 
 ## Requirement ledger
 
@@ -93,7 +99,7 @@ is not told and has nothing to set.
 | PFC-3 | A port whose flow control this user plane cannot set is refused when it is asked for on, by name, and is left alone when it is not | rule 8a; pmd-flow-control-defaults (ixgbe, i40e: off, and VPP offers no call) | done | TestFlowControlThatCannotBeSet |
 | PFC-4 | A kernel interface that has no pause parameters (a veth) is not a failure when flow control is off | measured (ethtool on a veth: Operation not supported) | done | TestFlowControlThatCannotBeSet, TestSetPause |
 | PFC-5 | The load suite holds the box to it: a run on a box whose ports have flow control on is not valid | design/load.md | done | tests/66-load-mlx5 every case (merge.py refuses a run whose box ports have it on; the rig no longer turns the box's off): measured 2026-12-17 with pause set on both ports before the box started, off once the user plane took them, the run valid |
-| PFC-6 | A port whose flow control is off holds the whole of its receive buffer, unless an operator has laid its buffers out | measured 2026-12-20 (osvbng #842): a ConnectX-5 cuts the buffer from 262,016 to 20,352 bytes when pause is turned off, and discards under load with it | done | TestKeepWholeReceiveBuffer, TestReceiveBufferThatCannotBeKept, TestAPortWithFlowControlOffKeepsItsWholeReceiveBuffer; tests/49-box-compose "A ConnectX Port Left A Short Receive Buffer Is Given The Whole Of It"; tests/66-load-mlx5 "IMIX Held For Half An Hour" |
+| PFC-6 | A port whose flow control is off holds the whole of its receive buffer, unless an operator has laid its buffers out | measured 2026-12-20 (osvbng #842): a ConnectX-5 cuts the buffer from 262,016 to 20,352 bytes when pause is turned off, and discards under load with it | done | TestKeepWholeReceiveBuffer, TestReceiveBufferThatCannotBeKept, TestAPortWithFlowControlOffKeepsItsWholeReceiveBuffer; tests/49-box-compose "A ConnectX Port Left A Short Receive Buffer Is Given The Whole Of It"; tests/66-load-mlx5 every case (merge.py refuses a run on a port that holds less than its whole buffer) |
 
 ## Options the spec leaves open, and the choice
 
@@ -153,4 +159,4 @@ around every run.
 - PFC-6: Go tests of the DCB request, of each layout that is left
   alone and of the port's apply; tests/49-box-compose starts the box
   on a ConnectX port set to a short buffer and reads the whole back;
-  the soak of tests/66-load-mlx5 loses nothing.
+  tests/66-load-mlx5 refuses a run on a port that holds less.

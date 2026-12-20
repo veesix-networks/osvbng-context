@@ -197,7 +197,9 @@ losing, with nothing holding the tester back, so:
   link poll; neither was it (research/port-flow-control.md). The
   user plane restores the buffer on the ports it takes, and
   `node.sh flow-control-off` does on the generator's; the suite
-  refuses a box whose ports hold less than the whole. The sampler
+  refuses a run on a port that holds less than the whole. One
+  smaller discard on a single port has been seen since with the
+  buffer whole (osvbng #810), cause not yet found. The sampler
   still reads the discards only around a trial: nothing was gained
   by reading them inside one.
 - The generator's own port discarding what the box sent it read as
