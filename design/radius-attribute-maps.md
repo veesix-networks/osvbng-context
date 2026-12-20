@@ -83,10 +83,11 @@ All in `internal/cp/aaa/radius`, the one package that holds the codec
    rate unit multiplies MBPS by 1000 into kbit/s; address reads four
    octets for INTEGER, a dotted quad for TEXT. A failure is
    `unusable` on the rule and nothing is added (RAM-3).
-3. A target already present natively in the packet, or already
-   produced by a lower rule, is `shadowed` on the rule (RAM-5);
-   otherwise the native attribute is appended and the rule is
-   `matched`.
+3. The matches are decided in rule id order, whatever order the
+   server put the attributes in. A target already present natively in
+   the packet, or already produced by a lower rule, is `shadowed` on
+   the rule (RAM-5); otherwise the native attribute is appended and
+   the rule is `matched`.
 
 The reader then reads the translated packet as it reads any Accept
 (RAM-2, RAM-4). In a CoA or a Disconnect the request is translated the
@@ -111,19 +112,19 @@ Accounting-On excepted, which describes no session.
 | Id | Code | Tests |
 | --- | --- | --- |
 | RAM-1 | `attrmap.go` translate, split | TestReplyTranslationReadsEveryTripleOfAMappedVendor |
-| RAM-2 | `provider.go` Authenticate, `attrmap.go` target table | TestMappedAttributesTakeTheNativePath; tests/78 "Cisco And Juniper Subscribers Come Online With The Mapped Pools And DNS" |
+| RAM-2 | `provider.go` Authenticate, `attrmap.go` target table | TestMappedAttributesTakeTheNativePath; tests/79 "Two Cisco Subscribers Come Online With The Mapped Pool On Both Members", "The Mapped Service Profile Reaches Both Members", "The Mapped DNS Server Is Offered And The Native One Wins" |
 | RAM-3 | `attrmap.go` convert | TestUnusableMappedValuesAreDroppedAndCounted |
-| RAM-4 | the reader's refusals, unchanged | TestMappedAttributesTakeTheNativePath; tests/78 "A Mapped Pool The Configuration Lacks Refuses The Session By Name" |
-| RAM-5 | `attrmap.go` translate, shadowed | TestNativeWinsAndTheLowerIdWins |
-| RAM-6 | `das.go` readRequest | TestCoAIsTranslatedByTheClientGroupsMap; tests/78 "A CoA Through The Map Changes The Profile On Both Members" |
-| RAM-7 | `attrmap.go` addRules, `request.go`, `accounting.go` | TestRequestAndAccountingRulesAddTheirAttributes; tests/78 "The Access-Request And The Accounting Carry The Mapped AVPairs" |
+| RAM-4 | the reader's refusals, unchanged | TestMappedAttributesTakeTheNativePath; tests/79 "A Mapped Pool The Configuration Lacks Refuses The Session By Name" |
+| RAM-5 | `attrmap.go` translate, shadowed | TestNativeWinsAndTheLowerIdWins; tests/79 "The Mapped DNS Server Is Offered And The Native One Wins" |
+| RAM-6 | `das.go` readRequest | TestCoAIsTranslatedByTheClientGroupsMap; tests/79 "A CoA Through The Map Changes The Profile On Both Members", "An AVPair No Rule Matches Is NAKed 401" |
+| RAM-7 | `attrmap.go` addRules, `request.go`, `accounting.go` | TestRequestAndAccountingRulesAddTheirAttributes; tests/79 "The Access-Request Carries The Mapped AVPairs Beside The DSL Forum Pair", "The Accounting Records Carry The Mapped AVPairs" |
 | RAM-8 | `attrmap.go` addRules | TestRequestAndAccountingRulesAddTheirAttributes |
 | RAM-9 | `attrmap.go` addRules | TestRequestAndAccountingRulesAddTheirAttributes |
 | RAM-10 | `attrmap.go` convert | TestUnusableMappedValuesAreDroppedAndCounted, TestReplyTranslationReadsEveryTripleOfAMappedVendor |
 | RAM-11 | `module.go` verifyAttributeMaps | TestAttributeMapVerifierRefusals |
-| RAM-12 | `state.go` | TestRuleCountersAreInTheStateTree; tests/78 "Each Rule Counts What It Matched" |
-| RAM-13 | the session context, unchanged | tests/78 "The Mapped Values Hold Across A Switchover To up2 And Back" |
-| RAM-14 | `docs/config/radius/*.json` | TestShippedAttributeMapFilesLoad |
+| RAM-12 | `state.go` | TestRuleCountersAreInTheStateTree; tests/79 "Each Rule Counts What It Matched" |
+| RAM-13 | the session context, unchanged | tests/79 "The Mapped Values Hold Across A Switchover To up2", "The Mapped Values Hold Across A Switchover Back To up1" |
+| RAM-14 | `docs/config/radius/*.json` | TestShippedAttributeMapFilesLoad; tests/79 "The Shipped Cisco And Juniper Files Import With The CLI" |
 
 ## Resilience
 
