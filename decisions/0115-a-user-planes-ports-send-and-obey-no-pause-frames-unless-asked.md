@@ -50,3 +50,43 @@ port setting, or the NIC's default documented. He chose off.
   nobody has asked for, at the price of a patch to carry and a
   setting that only takes at a dataplane start.
 - **Separate send and obey.** No request for it.
+
+## Amendment (2026-12-20, osvbng #842): a port with flow control off keeps its whole receive buffer
+
+Point 1 turned pause frames off and measured nothing else about the
+port. A ConnectX card sizes a port's receive buffer by its pause
+setting: 262,016 bytes on a ConnectX-5 while the port sends pause
+frames, 20,352 bytes from the moment `ETHTOOL_SPAUSEPARAM` turns them
+off (`dcb buffer show`, both lab nodes, firmware 16.31.1014). That is
+about five microseconds of 30 Gb/s. The card waits on the host for
+PCIe credits two to five per cent of the time under that load
+(`outbound_pci_stalled_wr`), and with the short buffer a longer wait
+is frames discarded at the port, counted in `rx_discards_phy` alone,
+on a user plane whose workers and receive queues had room. It failed
+the half-hour soak of tests/66-load-mlx5 with a few hundred frames
+lost in one or two moments on both ports at once (osvbng #810), and
+at 38 Gb/s each way a port set to 20,352 bytes lost millions of
+frames in minutes where the same port set to 262,016 lost none
+(research/port-flow-control.md has every measurement, and what was
+ruled out first).
+
+5. **Where the user plane turns a port's flow control off, or finds
+   it off, it gives the port the whole of its receive buffer.** It is
+   set where the pause parameters are, on the port's kernel interface,
+   over DCB netlink (`DCB_ATTR_DCB_BUFFER`), at every apply of the
+   port, and only a buffer that is short is written.
+6. **A port an operator has laid out is left as it is**: priority
+   flow control on any priority, priorities spread over more than one
+   buffer, or a second buffer with a size. Those are DCB settings
+   somebody made, and the user plane has no leaf for them.
+7. **A buffer that cannot be read or set does not refuse the port.**
+   An interface with no such setting (anything but mlx5 today) has
+   nothing to keep. One that refuses the write is logged with what
+   the port was left with, as a pause setting that cannot be turned
+   off is.
+
+A port whose `flow-control` leaf is true is not touched: the card
+gives a port that sends pause frames its whole buffer itself. Once
+written the size is the driver's to keep, and the card no longer
+changes it when the pause setting moves.
+
