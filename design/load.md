@@ -228,18 +228,42 @@ losing, with nothing holding the tester back, so:
   `node.sh restore` gives it back. A host with one node has nowhere
   to send it. What an installed host should do about it is osvbng
   #844.
-- What is left after both, and what the soak allows for it (Brandon,
-  2026-12-20, osvbng #845). With the buffer whole and the node's
-  memory clear the lab's nodes still discard about 80 frames a port
-  in one event every thirty to sixty minutes, both ports in the same
-  second, rx-miss 0: about one frame in 300 million, cause not found.
-  The card's `outbound_pci_stalled_wr` reads 1, 2, 3 and 4 per cent
-  at 10, 20, 30 and 38 Gb/s each way with nothing else running, and
-  the event's size is a pause in delivery slightly longer than the
-  buffer covers. The soak's bar is nothing lost; until #845 is closed
-  it passes with one frame in a hundred million a direction at the
-  ports and by the generator's count, no probe lost and no receive
-  queue missing a frame. The allowance is the issue's to take away.
+- Both ports share the card's one PCIe link, and the soak's rate is
+  the box's own (Brandon, 2026-12-20, osvbng #810, #845). With the
+  buffer whole and the node's memory clear the lab's nodes still
+  discarded about 80 frames a port a few times in a half hour at 30
+  Gb/s each way. Measured the same afternoon, full-size frames for
+  100 seconds:
+
+  | Sent | Discarded at the box's ports |
+  | --- | --- |
+  | 40 Gb/s both directions | 362, 2,421, 772, 1,130, 654 |
+  | 40 Gb/s upstream only | 32, 39, 49 |
+  | 50 Gb/s both directions | 29.8 million |
+  | 50 Gb/s upstream only | 90 |
+
+  Nothing changed between the rows but whether the second port
+  carried traffic. The card is PCIe 4.0 and its link reads downgraded
+  to 8 GT/s in the lab's PCIe 3.0 slots, with a 256 byte maximum
+  payload from the root port; two ports at 50 Gb/s is about what
+  that link carries and discards begin from roughly six tenths of
+  it. Nothing in the driver or in VPP moved it: `mprq_en=1` (the
+  card's `outbound_pci_stalled_wr` 3 and 4 per cent at 30 and 38 Gb/s
+  as without), `rxq_cqe_comp_en=0` (6 and 8 to 9: the default is the
+  better), a receive ring of 2048, 1024 or 512 (3 and 4 to 5), and the
+  main thread, the interrupts and every non-worker process of the
+  host moved to the other socket (772 and 1,130 against 362 and
+  2,421).
+
+  A soak at a rate written in a file measured the server it ran on:
+  30 Gb/s each way is three quarters of what the search finds here.
+  So the soak has no rate. It holds the mix for half an hour at half
+  of what the same run's search held with no loss
+  (`${soak-share}`), its bar is no frame lost, and a host with more
+  room soaks at more with nothing edited. The allowance of one frame
+  in a hundred million, written that morning, is gone. What stays
+  unexplained is #845's: 30 to 90 frames in 100 seconds of full-size
+  frames at 40 to 50 Gb/s in one direction only.
 - The generator's own port discarding what the box sent it read as
   the box's loss. Its discards are read around each run and any is a
   run that is not the box's figure. Two changes made it keep up to
