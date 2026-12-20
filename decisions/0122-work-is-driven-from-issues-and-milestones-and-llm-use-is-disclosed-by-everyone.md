@@ -1,6 +1,6 @@
 # ADR 0122 - Work is driven from issues and milestones, the issue is the handover, and LLM use is disclosed by everyone
 
-- Status: Accepted, points 3 and 6 amended the same day (2026-12-19, Brandon in session and through the question tool: disclosure as a section of every pull request and issue, binding the maintainers too, the v0-era issues closed with a note each, four items confirmed for 1.2.0)
+- Status: Accepted, points 3 and 6 amended the same day (2026-12-19, Brandon in session and through the question tool: disclosure as a section of every pull request and issue, binding the maintainers too, the v0-era issues closed with a note each, four items confirmed for 1.2.0); point 3 amended again 2026-12-20 (Brandon in session, osvbng #835: the board admits triaged issues only)
 - Date: 2026-12-19
 - Deciders: Brandon
 - Amends: 0024 (point 1: an issue is the unit of work and its record, not only the intake), 0095 (point 2: the queue and the handover leave osvbng-internal)
@@ -51,9 +51,20 @@ and every pull request and issue says whether an LLM was used.**
    milestone, and a release is still his alone to call (ADR 0063 as
    amended).
 3. **The board is the state.** One GitHub Project with Inbox, Ready,
-   In progress, Blocked and Done. A new issue lands in Inbox with no
-   milestone; triage gives it labels (`kind:`, `area:`) and a
-   milestone, or closes it with the reason. Ready means the problem
+   In progress, Blocked and Done. A new issue has no milestone and is
+   not on the board; triage gives it labels (`kind:`, `area:`) and a
+   milestone, or closes it with the reason. The board admits triaged
+   issues only (amended 2026-12-20, Brandon, osvbng #835, after two
+   issues never reached it and auto-adding every open issue would put
+   anything anyone opens on a public board): its "Auto-add to
+   project" workflow takes the repository's open issues with a
+   `kind:` label and "Item added to project" sets them to Inbox, so
+   Inbox means triaged and not yet Ready, and an untriaged issue is
+   one in the issue list without a `kind:` label. The gate holds
+   because only someone with triage access can label: the issue
+   templates apply `feature`, `research` and `work-item`, never a
+   `kind:` label, and blank issues are off. A template that applied a
+   `kind:` label would open the gate. Ready means the problem
    is stated well enough to start. `status: blocked` and `status:
    needs decision` say why an issue is not moving; `from: outside`
    marks a report from someone who is not a maintainer.
@@ -76,7 +87,10 @@ and every pull request and issue says whether an LLM was used.**
    session finds that is not its issue becomes a new issue in Inbox
    and the session carries on. Two exceptions keep the older rule
    that a defect is fixed where it is found: a defect in what the
-   session is building, and a defect that blocks its issue.
+   session is building, and a defect that blocks its issue. A
+   maintainer's session gives such an issue its `kind:` and `area:`
+   labels, which put it in Inbox; a contributor's is triaged like
+   any other.
 6. **LLM use is disclosed by everyone.** Every pull request and
    every issue carries an "LLM use" section. It says either that no
    LLM was used, or what one was used for, with the author's
