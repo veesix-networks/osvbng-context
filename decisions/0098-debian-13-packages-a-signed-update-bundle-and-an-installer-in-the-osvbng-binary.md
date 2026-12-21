@@ -1,6 +1,7 @@
 # ADR 0098 - Debian 13 packages, a signed update bundle and an installer in the osvbng binary
 
-- Status: Accepted
+- Status: Accepted; points 4 and 9 amended by ADR 0126 (the bundle
+  carries its dependencies, and install and update are offline)
 - Date: 2026-12-08
 - Deciders: Brandon
 
