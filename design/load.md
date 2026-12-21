@@ -228,42 +228,55 @@ losing, with nothing holding the tester back, so:
   `node.sh restore` gives it back. A host with one node has nowhere
   to send it. What an installed host should do about it is osvbng
   #844.
-- Both ports share the card's one PCIe link, and the soak's rate is
-  the box's own (Brandon, 2026-12-20, osvbng #810, #845). With the
-  buffer whole and the node's memory clear the lab's nodes still
-  discarded about 80 frames a port a few times in a half hour at 30
-  Gb/s each way. Measured the same afternoon, full-size frames for
-  100 seconds:
+- The generator's cores send apart, not in step (found 2026-12-21,
+  osvbng #810, #845). With the buffer whole and the node's memory
+  clear the box still discarded tens to hundreds of frames a minute
+  with full-size frames at 10 Gb/s each way, a rate it forwards four
+  times over with the mix, and only with traffic on both ports at
+  once. It was the rig. `loadrig.py` built its streams so that every
+  TRex core walked the whole subscriber lists from their start
+  (`split_to_cores=False`), and the twenty cores sent their batches
+  at the same instant: with full-size frames on both ports a
+  megabyte reached the box at line rate, more than a ConnectX port's
+  262,016 byte buffer holds while both ports drain through one PCIe
+  3.0 link. Proven by switching the forwarder and then the streams,
+  each 1518 octet frames at 10 Gb/s each way for 60 s after the rig's
+  warm-up, the box's `rx_discards_phy` read around each run:
 
-  | Sent | Discarded at the box's ports |
-  | --- | --- |
-  | 40 Gb/s both directions | 362, 2,421, 772, 1,130, 654 |
-  | 40 Gb/s upstream only | 32, 39, 49 |
-  | 50 Gb/s both directions | 29.8 million |
-  | 50 Gb/s upstream only | 90 |
+  | Forwarder | Lists unsplit (cores in step) | Lists split |
+  | --- | --- | --- |
+  | DPDK testpmd, mac forwarding, osvbng's queues and rings | 7 runs of 8 | 1 of 8 |
+  | VPP alone, the same CPUs, buffers and port settings | 8 of 8 | - |
+  | osvbng, the rig's own run (DHCP, warm-up, sessions) | 14 of 16, about 1,000 frames | 2 of 8, 42 frames |
 
-  Nothing changed between the rows but whether the second port
-  carried traffic. The card is PCIe 4.0 and its link reads downgraded
-  to 8 GT/s in the lab's PCIe 3.0 slots, with a 256 byte maximum
-  payload from the root port; two ports at 50 Gb/s is about what
-  that link carries and discards begin from roughly six tenths of
-  it. Nothing in the driver or in VPP moved it: `mprq_en=1` (the
-  card's `outbound_pci_stalled_wr` 3 and 4 per cent at 30 and 38 Gb/s
-  as without), `rxq_cqe_comp_en=0` (6 and 8 to 9: the default is the
-  better), a receive ring of 2048, 1024 or 512 (3 and 4 to 5), and the
-  main thread, the interrupts and every non-worker process of the
-  host moved to the other socket (772 and 1,130 against 362 and
-  2,421).
+  Before the forwarder was swapped, everything in osvbng was taken
+  away a piece at a time and none of it moved the loss: the agent,
+  FRR and the exporter frozen; the tap queues out of the workers'
+  polling; the resilience group's virtual MAC; the card's virtual
+  functions; 2 workers in place of 8; 1 GB hugepages in place of
+  2 MB; the driver's multi-packet receive queues, compression off,
+  and rings of 512 to 8,192. The streams now split the lists between
+  the cores, each list the same way, so a subscriber's MAC and
+  address stay paired.
 
-  A soak at a rate written in a file measured the server it ran on:
-  30 Gb/s each way is three quarters of what the search finds here.
-  So the soak has no rate. It holds the mix for half an hour at half
-  of what the same run's search held with no loss
+  The one-port against two-port measurement written here on
+  2026-12-20 (several hundred to a few thousand frames in 100 seconds
+  with both ports at 40 Gb/s, 30 to 50 with one) was taken with the
+  cores in step and measured these bursts as much as the slot. The
+  slot's limit is real (full-size frames at 50 Gb/s each way are past
+  it), and where below it a box begins to discard is to be measured
+  again with the streams split. What remains, a run in eight with a
+  few frames on testpmd and on osvbng alike, is the platform's and
+  the generator's, not the user plane's.
+
+  The soak has no rate of its own: it holds the mix for half an hour
+  at half of what the same run's search held within half a percent
   (`${soak-share}`), its bar is no frame lost, and a host with more
-  room soaks at more with nothing edited. The allowance of one frame
-  in a hundred million, written that morning, is gone. What stays
-  unexplained is #845's: 30 to 90 frames in 100 seconds of full-size
-  frames at 40 to 50 Gb/s in one direction only.
+  room soaks at more with nothing edited. The search's zero loss
+  answer is not used: its trials fail on a single control frame the
+  box rightly consumed (#832), which put it at 17.9 Gb/s in one run
+  and 41 in another on the same box. The allowance of one frame in a
+  hundred million, written on 2026-12-20, is gone.
 - The generator's own port discarding what the box sent it read as
   the box's loss. Its discards are read around each run and any is a
   run that is not the box's figure. Two changes made it keep up to
