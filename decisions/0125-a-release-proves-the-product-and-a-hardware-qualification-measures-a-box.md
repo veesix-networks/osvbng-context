@@ -79,10 +79,10 @@ steps pass on no loss; its other points stand.
 - The figures operators read come from their own hardware, by the
   kit, not from our lab. docs/hardware/throughput.md stays the lab's
   report and says so.
-- The kit is new work: the host checks partly exist (`osvbng install`,
-  node.sh), the load profiles need a generator the customer's site can
-  offer or one brought along, and the report needs a shape an
-  operator can read. It is its own issue.
+- The kit is new work (osvbng #849): the host checks partly exist
+  (`osvbng install`, node.sh), the load profiles need a generator the
+  customer's site can offer or one brought along, and the report needs
+  a shape an operator can read.
 - A loss the platform also shows is left to a person's reading. That
   is a judgement, recorded in the report and the release's notes, not
   a number that passes by itself.
