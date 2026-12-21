@@ -44,7 +44,7 @@ must not grow what is stored.
    - `PppoeEvidence.discovery_tags`: the tags of the PADR the session
      was accepted on (rfc2516 5.3).
    - `L2tpEvidence.call_avps`: on an LNS, the AVPs of the ICRQ and
-     the ICCN of the call (rfc2661 6.10, 6.12).
+     the ICCN of the call (rfc2661 6.6, 6.8).
 
 2. **It is bounded so that no input can grow it.**
    - Written only at a session's Commit, and at a DHCP renewal of a
