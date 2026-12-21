@@ -108,10 +108,23 @@ the NICs passed to it, is the same everywhere.
    base, as assets beside them (FRR's and VPP's are this project's
    submodules at the release's pins).
 
-8. **Proof is a lab suite** (#851): two bundles whose dependency sets
+8. **A bundle is applied by its own updater.** The updater on a host
+   is the release it runs; the bundle it is handed may be from a later
+   one whose manifest or steps it does not know. So `osvbng update
+   plan` and `apply` verify the signature, which does not depend on
+   the bundle's layout, then take the `osvbng` command out of the
+   bundle's own deb and run it with the same arguments when it is not
+   the one running. Every later change to the format or the steps is
+   then the later release's to make, and a host on 1.1.0 reaches any
+   release after it with the command it already has. An updater reads
+   every manifest layout up to its own, since a rollback hands it an
+   older bundle.
+
+9. **Proof is a lab suite** (#851): two bundles whose dependency sets
    differ, a package added, one upgraded and one removed, applied to a
    VM with subscribers online and its network cut, then rolled back,
-   with the installed set checked to be exactly each bundle's.
+   with the installed set checked to be exactly each bundle's; and an
+   update to a bundle whose updater is newer than the host's.
 
 This amends ADR 0098 point 4 (the bundle's contents) and point 9
 (install no longer reaches the mirror), ADR 0100's image build (the
