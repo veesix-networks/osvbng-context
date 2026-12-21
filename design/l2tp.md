@@ -987,6 +987,7 @@ module: osvbng-l2tp
        |        +--ro sessions-installed?          uint64
        |        +--ro sessions-rebuilt?            uint64
        |        +--ro install-failures?            uint64
+       |        +--ro request-truncated?           uint64
        |        +--ro protocol-rejects?            uint64
        |        +--ro terminate-requests-received? uint64
        |        +--ro ipcp-rejected-by-peer?       uint64
@@ -1326,11 +1327,12 @@ and osvbng-access 0.11.0), what the LNS added to the two modules. The
 print above holds the new leaves and `TestTheModulePrintsTheDesignsTree`
 still holds its shape:
 
-- **Nine counters of the LNS's sessions**, the PPP engine's own and
+- **Ten counters of the LNS's sessions**, the PPP engine's own and
   the installs: `sessions-installed` (a session installed with its
   addressing, at the network phase), `sessions-rebuilt` (a link
   rebuilt from its record after a CP restart), `install-failures`,
-  `protocol-rejects`, `terminate-requests-received`,
+  `request-truncated` (a call's kept AVPs cut at 1024 bytes, ADR
+  0128), `protocol-rejects`, `terminate-requests-received`,
   `ipcp-rejected-by-peer`, `ipv6cp-rejected-by-peer`, `ipv6cp-opened`
   and `ncp-finished`. `inject-failures` now also counts a session's
   PPP frame the user plane refused. `tunnels-accepted` counts an

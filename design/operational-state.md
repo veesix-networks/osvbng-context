@@ -640,7 +640,7 @@ refused by the view and logged (OS-20), which the unit tests catch:
   `dhcpv6-relay-options-inserted`, `dhcpv6-forward-failures`,
   `install-failures`, `inject-failures`, `grant-failures`,
   `bind-failures`, `sessions-ended`, `ipv4-families-ended`,
-  `ipv6-families-ended`.
+  `ipv6-families-ended`, `request-truncated` (ADR 0128).
 - pppoe: `pado-sent`, `pads-sent`, `pads-repeated`,
   `pads-service-name-errors`, `padt-received`, `padt-sent`,
   `padt-answered-goodbye`, `sessions-installed`, `sessions-rebuilt`,
@@ -649,7 +649,8 @@ refused by the view and logged (OS-20), which the unit tests catch:
   `dhcpv6-advertises`, `dhcpv6-replies`, `ncp-finished`,
   `goodbye-terminate-requests`, `goodbye-padts`,
   `goodbye-padts-after-ack`, `goodbye-none`, `install-failures`,
-  `inject-failures`, `dhcpv6-releases`, `dhcpv6-declines` (the six the
+  `inject-failures`, `dhcpv6-releases`, `dhcpv6-declines`,
+  `request-truncated` (ADR 0128; the six the
   first list lacked were counted by the frontend already and surfaced
   by the source-scanning test).
 - the core: `keepalive-timeouts`, `stops-from-final-report`,
