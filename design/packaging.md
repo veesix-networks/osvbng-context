@@ -403,6 +403,53 @@ link up; an IPoE and a PPPoE subscriber come online over the card's
 loop; a restart of the unit finds it bound. Not proven: a physical
 function on bare metal, i40e and ice, the refusals on real hardware.
 
+## The bundle's dependencies, as built (osvbng #851, ADR 0126)
+
+The bundle used to carry osvbng's, VPP's and FRR's debs and leave
+their dependencies to Debian's live mirror at install, while an update
+gave dpkg the changed debs alone; a release whose dependencies changed
+could not be applied, and two installs of one release could differ.
+
+- **What is carried.** deploy/deb/deps.sh gives a Debian 13 container
+  the cloud image's package set (its published manifest) from the
+  snapshot in deploy/deb/base.env, and downloads what the debs need
+  beyond it: twelve packages on 2026-12-21. `bundle create -packages
+  deploy/deb/packages` refuses any set that is not exactly that list,
+  which names each package's role (all, cp, up) and licence; both go
+  into the manifest, layout 2. Layout 1 is still read, its roles
+  taken from the names as before.
+- **Install and update.** Both run apt with no sources and lists of
+  their own (`hostupdate.apt`), on the bundle's files for the host's
+  roles, so apt orders them and nothing is fetched; every package is
+  held afterwards. The plan simulates the same install first, so a
+  base too old is refused before any change, in apt's own words.
+- **Removal.** The packages the bundles installed are recorded in the
+  state directory (`packages`); an update removes those the new bundle
+  does not carry, after installing, and records the union before it
+  starts, so a rollback that follows a half-done apply knows them too.
+  A host from before the file reads the kept bundle's.
+- **Handoff.** `plan` and `apply` verify the signature, copy the
+  bundle's own `osvbng` deb out without reading the manifest, and
+  exec that command when its version is later than the installed one,
+  marked so it does not hand off again.
+- **Two defects the VM suite found on the way.** A rollback after a
+  release whose control plane exits at once was refused by systemd's
+  start limit, the crash loop's starts and the rollback's falling in
+  one window: the updater clears the unit's failed state before a
+  start it makes. And the update's health check waited for "dataplane
+  epoch started", which an agent adopting a running VPP logs only when
+  its Hello reached the control plane before it attached; it now
+  accepts "dataplane adopted, mirror re-applied" as well, as
+  scripts/lab-sync.sh does.
+- **The image** takes its generic kernel from the same snapshot, and
+  writes the source name and version of every Debian package it holds
+  beside itself; deploy/deb/sources.sh fetches those from
+  snapshot.debian.org by hash for the release's source asset.
+- **Pending restart.** The agent keeps the text of the `startup.conf`
+  the running VPP read and reports a dataplane restart pending when it
+  would render another, so an agent-only update that changes VPP's
+  configuration is seen.
+
 ## To build
 
 - A second box: an update of one member of a resilience group with
@@ -439,3 +486,11 @@ function on bare metal, i40e and ice, the refusals on real hardware.
 | INS-7 | the pty in engine_test.go | TestPromptsOnATerminal, in the PR gate |
 | INS-8 | Installer.prepare, RebootNeeded | TestAnUnattendedInstallOfABox |
 | IMG-1 | --packages-only, deploy/image/build.sh, release.yml "Build the VM image" | TestAMachineImageIsThePackagesAndTheNodeFinishesTheInstall, tests/58-host-image |
+| DEP-1 | deploy/deb/packages, deploy/deb/deps.sh, `bundle create -packages` | TestTheListDecidesWhatABundleHolds, tests/56-host-packages "Every Package Of The Bundle Is Installed And Held" |
+| DEP-2 | hostupdate.InstallDebs, hostupdate.apt | TestAnUnattendedInstallOfABox, tests/56-host-packages "A Bundle Whose Dependencies Differ Is Applied With No Network By Its Own Update Command" |
+| DEP-3 | Plan.Removes, hostupdate.install, the managed list | TestTheBundlesDependenciesAreAddedUpgradedRemovedAndRolledBack, TestAnApplyThatFailsTakesBackWhatItAdded |
+| DEP-4 | apt-mark hold in InstallDebs | TestTheBundlesDependenciesAreAddedUpgradedRemovedAndRolledBack, tests/56-host-packages "Every Package Of The Bundle Is Installed And Held" |
+| DEP-5 | the simulated install in hostupdate.stage | TestABaseTooOldIsRefusedBeforeAnythingChanges, tests/56-host-packages "A Bundle That Needs A Newer Debian Base Is Refused Before Anything Changes" |
+| DEP-6 | Updater.Handoff, bundle.CommandDeb, Main's exec | TestALaterBundleIsHandedToItsOwnCommand, TestTheCommandHandsALaterBundleToItsOwn |
+| DEP-7 | Driver.RestartPending, launchedConf | TestRestartPendingFollowsTheLaunchedSettings |
+| DEP-8 | deploy/image/build.sh's source list, deploy/deb/sources.sh | release.yml "Build the VM image" |
