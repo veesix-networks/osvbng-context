@@ -299,6 +299,14 @@ existing ADRs impose on it.
 | UPD-10 | The update's VM suite runs in CI, on the release | v0 tests/41 README | done | the nightly, which a `v*` tag starts |
 | UPD-11 | Containers and Helm keep updating by image tag | Brandon | n/a | unchanged by this work |
 | IMG-1 | The VM image is built from the release's own packages by the same install code, never by a second set of scripts | v0 Packer scripts | done | TestAMachineImageIsThePackagesAndTheNodeFinishesTheInstall, tests/58-host-image |
+| DEP-1 | A bundle carries every package its debs need above the cloud image, at the versions of a pinned snapshot, and nothing a reviewed list does not name | ADR 0126 point 2, osvbng #851 | done | TestTheListDecidesWhatABundleHolds, tests/56-host-packages "Every Package Of The Bundle Is Installed And Held" |
+| DEP-2 | Install and update take every package from the bundle and reach no archive | ADR 0126 point 5 | done | TestAnUnattendedInstallOfABox, tests/56-host-packages "A Bundle Whose Dependencies Differ Is Applied With No Network By Its Own Update Command" |
+| DEP-3 | An update adds, upgrades and removes dependencies as the new bundle says, and a rollback, by command or by itself, restores the earlier set whole | ADR 0126 point 5 | done | TestTheBundlesDependenciesAreAddedUpgradedRemovedAndRolledBack, TestAnApplyThatFailsTakesBackWhatItAdded, tests/56-host-packages "A Bundle Whose Dependencies Differ Is Applied With No Network By Its Own Update Command" |
+| DEP-4 | The bundle's packages are held, so only `osvbng update` changes them | ADR 0126 point 3 | done | TestTheBundlesDependenciesAreAddedUpgradedRemovedAndRolledBack, tests/56-host-packages "Every Package Of The Bundle Is Installed And Held" |
+| DEP-5 | A host whose Debian base is older than a bundle needs is refused before anything changes, naming what is missing | ADR 0126 point 4 | done | TestABaseTooOldIsRefusedBeforeAnythingChanges, tests/56-host-packages "A Bundle That Needs A Newer Debian Base Is Refused Before Anything Changes" |
+| DEP-6 | A bundle is applied by its own release's update command when that release is later than the host's | ADR 0126 point 8 | done | TestALaterBundleIsHandedToItsOwnCommand, TestTheCommandHandsALaterBundleToItsOwn, tests/56-host-packages "A Bundle Whose Dependencies Differ Is Applied With No Network By Its Own Update Command" |
+| DEP-7 | An agent that would start VPP with another configuration than the running one read reports a dataplane restart pending | ADR 0126 amendment point 1 | done | TestRestartPendingFollowsTheLaunchedSettings |
+| DEP-8 | The source of every Debian package the image and the bundle carry is published with the release, at the versions shipped | ADR 0126 point 7 | done | release.yml "Build the VM image", deploy/deb/sources.sh |
 
 ## Options left open, and what the research says
 
