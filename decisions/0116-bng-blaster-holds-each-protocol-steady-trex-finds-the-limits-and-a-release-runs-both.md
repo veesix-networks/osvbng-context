@@ -1,6 +1,6 @@
 # ADR 0116 - BNG Blaster holds each protocol steady, TRex finds the limits, and a release runs both
 
-- Status: Accepted
+- Status: Accepted; point 3's bar of no loss on the ramp's first steps replaced by ADR 0125
 - Date: 2026-12-16
 - Deciders: Brandon
 
