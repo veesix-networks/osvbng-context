@@ -2,7 +2,8 @@
 
 - Status: Accepted (2026-11-05, Brandon, grilled in two rounds of
   twelve questions on research/dataplane-port.md; every
-  recommendation taken)
+  recommendation taken); point 1 amended by ADR 0127: a port's devices
+  may be set in its user plane's configuration, which then binds it
 - Date: 2026-11-05
 - Deciders: Brandon
 

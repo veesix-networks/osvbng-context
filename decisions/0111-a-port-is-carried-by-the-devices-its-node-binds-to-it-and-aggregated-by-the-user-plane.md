@@ -1,6 +1,7 @@
 # ADR 0111 - A port is carried by the devices its node binds to it, and aggregated by the user plane
 
-- Status: Accepted
+- Status: Accepted; which devices carry a port may be set in the user
+  plane's configuration since ADR 0127
 - Date: 2026-12-15
 - Deciders: Brandon
 
