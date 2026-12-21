@@ -87,8 +87,10 @@ is not told and has nothing to set.
     frames in another: one discard on the access port alone, the core
     port none, rx-miss 0, four minutes in. Before, an event was 300
     to 570 frames on both ports at once. The short buffer is a cause
-    and not the only one; what is left is osvbng #810's and is not
-    understood at the time of writing.
+    and not the only one. What was left was the load rig's generator
+    sending its cores' batches in step (design/load.md, osvbng #810,
+    found 2026-12-21), which a forwarder with no osvbng in it,
+    testpmd, discarded the same way.
 
 ## Requirement ledger
 
