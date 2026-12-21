@@ -139,6 +139,29 @@ group is an attachment circuit with an L2TP transport, and its
 sessions run the full pipeline with the l2tp component as their
 frontend. Tunnel control messages never pass the pipeline.
 
+The kept request (ADR 0128, osvbng #854). Each frontend copies the
+request a session was admitted on into its evidence through
+`pipeline.KeptRequest`, which caps the copy at `RequestCap` (1024
+bytes) and says when it cut one, which the frontend counts as
+`request-truncated`. Where each copy is taken:
+
+- ipoe: the DHCPREQUEST's options at the server's ACK and at the
+  relay's (`Dhcpv4Evidence.request`); the client's whole DHCPv6
+  message at the server's Reply and at the relay's, for a Solicit,
+  Request, Renew or Rebind (`Dhcpv6Evidence.request`).
+- pppoe: the PADR's tags at the PADS (`discovery_tags`), restored
+  with the session; DHCPv6 inside a PPP session as ipoe's.
+- l2tp: the LNS appends the ICRQ's AVPs and then the ICCN's as each
+  is accepted (`call_avps`), counted once per call however many
+  messages were cut.
+
+The core never reads the bytes. `pipeline.RequestProbes` is empty in
+a release; a build with the `requestprobe` tag fills it with one
+reader per frontend, each using its own parser, and the restore logs
+what each read of every session. That build is the later release of
+ADR 0128 point 5 in tests/20-restart-survival and tests/46-l2tp-lns
+(tests/lib/request-probe.sh).
+
 ## Concurrency and failure
 
 - Serialization is per subscriber key, parallelism across keys; the
