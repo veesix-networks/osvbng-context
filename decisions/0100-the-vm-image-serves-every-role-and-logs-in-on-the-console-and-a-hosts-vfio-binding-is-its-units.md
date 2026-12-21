@@ -1,6 +1,7 @@
 # ADR 0100 - The VM image serves every role and logs in on the console, and a host's vfio binding is its unit's
 
-- Status: Accepted
+- Status: Accepted; the image build takes its kernel from the pinned
+  snapshot since ADR 0126
 - Date: 2026-12-09
 - Deciders: Brandon
 

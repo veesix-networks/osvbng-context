@@ -1,7 +1,8 @@
 # ADR 0088 - What v1.0.0 covers and how one box is packaged: every v0 feature area, the pair's control plane failover, two images with a compose file
 
 - Status: Accepted (2026-12-05, Brandon: six questions through the
-  question tool)
+  question tool); point 4's compose file is for evaluation, not
+  production, since ADR 0126
 - Date: 2026-12-05
 - Deciders: Brandon
 - Amends: ADR 0086 ("Packaging without Kubernetes" is decided here),
