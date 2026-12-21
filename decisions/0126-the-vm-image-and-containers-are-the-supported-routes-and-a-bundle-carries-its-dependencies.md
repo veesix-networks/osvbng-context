@@ -162,3 +162,37 @@ evaluation).
   robust appliance design, at the cost of a partition layout, a
   bootloader and a reboot for every update; more than the problem
   needs while a bundle can carry its own dependencies.
+
+## Amendment (2026-12-21, Brandon): what an update restarts, and what a session admitted before it holds
+
+Three rules, from questions Brandon put while #851 was built.
+
+1. **An update says every restart it owes.** The plan's restart
+   follows the packages that change, the bundle's dependencies
+   included: one the control plane needs (Redis) restarts the control
+   plane, one the user plane needs restarts the user plane and needs
+   `--restart-dataplane`. An agent-only update can still owe VPP a
+   restart: the new agent may render `startup.conf` differently (an
+   option a release added) from the same settings, and that reaches
+   VPP only at its next start. The agent compares what it would render
+   with the file the running VPP read and reports
+   `pending-dataplane-restart` until VPP has started on it, so nothing
+   an update changed waits unseen.
+
+2. **A field a release adds has a meaning for every session it finds.**
+   Sessions admitted by an earlier release are in the journal, Redis
+   and the user plane's mirror without it. The code reads its absence
+   safely, and the field gets a defined value for them: a default, one
+   derived from what the session holds, or one read from the request
+   the session keeps (osvbng #854). A rollback reads records a later
+   release wrote, so an unknown field is kept and ignored, never an
+   error.
+
+3. **A release is proven against the one before it.** From 1.2.0, the
+   release cycle also installs the last published release's image,
+   brings subscribers of each access protocol up on it, updates to the
+   candidate with them online, and checks every session holds,
+   renews and accounts, then rolls back and checks again. 1.1.0 is the
+   first release with a bundle and has nothing to update from;
+   tests/56-host-packages proves the mechanism with bundles of one
+   tree.
