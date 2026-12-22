@@ -139,6 +139,21 @@ On one circuit, 4,000 IPoE homes each on its own C-VLAN, on a lab node
 | the group backup, then active: every line due at once | 4,000 in 151 ms, and again 16 s later (rfc4861 6.2.4, the initial advertisements) |
 | the longest wake of the RA process | 237,000 clocks, 0.11 ms at 2.2 GHz |
 
+Forwarding, clocks a packet at saturation on a lab node, main's plugins
+and this change's (osvbng-vpp, bng_ipoe and bng_pppoe docs/PERF.md):
+
+| | before | after |
+| --- | --- | --- |
+| IPoE IPv4 upstream, untagged and two exact tags | 33.6 to 34.3 | 34.1 to 34.3 |
+| the same, any inner tag | 33.8 | 35.2 |
+| PPPoE IPv4 upstream, two exact tags | 44.1 to 48.9 | 41.2 to 41.3 |
+| the same, any inner tag | 44.3 to 45.8 | 42.7 to 43.2 |
+
+The first build of bng_ipoe read 38.6 on circuits with exact tags. The
+test was 0.7 of that; the rest was a branch the new code had moved
+across a 32 byte boundary, which this Xeon's microcode makes slow. The
+plugin is now built with no branch across one.
+
 ## Exit
 
 `tests/81-any-inner-vlan` on a pair of user planes, both protocols on
