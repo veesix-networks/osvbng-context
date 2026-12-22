@@ -1,6 +1,6 @@
 # ADR 0129 - One circuit holds every C-VLAN of an S-VLAN
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Deciders: Brandon
 
@@ -89,12 +89,11 @@ subscriber elsewhere is done for one line here.**
    addresses, and the home logs in anew under the new key. Changing a
    circuit's tag between a `vid` and `any` ends its sessions for the
    same reason: the key is another.
-8. **Until it is built, a commit says so.** The access verifier refuses
-   a circuit with a subscriber profile that matches any inner tag, and
-   names this ADR's issue. A circuit of the L2 gateway or of a
-   standalone CGNAT may match any inner tag as today: neither has a
-   subscriber session. The reference's subscriber examples lose `any`
-   in the same change.
+8. **It is built for 1.1.0, so no commit is refused.** v0 had the shape
+   (`cvlan: any`) and its examples use it, so an operator coming from it
+   writes the same here. A circuit of the L2 gateway or of a standalone
+   CGNAT may match any inner tag as before: neither has a subscriber
+   session.
 
 ## Consequences
 
