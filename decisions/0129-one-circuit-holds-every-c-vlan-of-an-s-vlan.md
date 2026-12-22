@@ -104,9 +104,12 @@ subscriber elsewhere is done for one line here.**
 - One circuit is one set of policies. A line that needs its own is a
   circuit with its exact tag beside the wildcard. That VPP gives the
   frame to the exact sub-interface has to be shown by a lab case.
-- A build answers one question first: what 4,000 unicast RAs an
-  interval cost the main thread, measured with the paced
-  timer of point 4.
+- What 4,000 unicast RAs an interval cost the main thread, measured on a
+  lab node with 4,000 homes on one circuit: at an interval of 60 s, ten
+  times the default rate, about 20 microseconds of each second. Every
+  one due at once, as after a switchover, 4,000 left in 151 ms in wakes
+  of at most 0.11 ms, none dropped. The control plane sends the
+  parameters once and has no part in it.
 - The change touches the contract, the core's key, both session
   plugins, bng_srg and the verifier. It starts with the research note
   (rule 11) and its exit test is a two-UP group with the same MAC on two

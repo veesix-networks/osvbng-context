@@ -301,10 +301,10 @@ The choices the specs leave open, as built (the research note has
 the reasoning):
 
 - The binding key is the circuit id plus the client identity (option
-  61, else chaddr), never the UP. The exact inner tag of a wildcard
-  circuit joins the key when the arrival context lands on the
-  session; until then two clients with one MAC on two inner tags of
-  one wildcard circuit are one binding. The key is the lease record's
+  61, else chaddr), never the UP. On a circuit that matches any inner
+  tag the C-VLAN is part of it, `<circuit>@<c-vlan>/<client>`, so two
+  clients with one MAC on two C-VLANs are two bindings (ADR 0129;
+  `internal/cp/pipeline/line.go`). The key is the lease record's
   key, so a restart rebuilds every binding, option 61 clients
   included, with its instants.
 - The lease offered is the profile's `lease-time` whatever the client
