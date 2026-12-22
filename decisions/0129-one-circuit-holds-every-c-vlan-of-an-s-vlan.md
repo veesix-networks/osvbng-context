@@ -103,8 +103,8 @@ subscriber elsewhere is done for one line here.**
   Measured on main, decoding the access configuration of 4,000 circuits
   takes 47 ms (osvbng #866).
 - One circuit is one set of policies. A line that needs its own is a
-  circuit with its exact tag beside the wildcard; VPP matches the exact
-  sub-interface first, and a lab case proves that it does.
+  circuit with its exact tag beside the wildcard. That VPP gives the
+  frame to the exact sub-interface has to be shown by a lab case.
 - A build answers one question first: what 4,000 unicast RAs an
   interval cost the main thread, measured with the paced
   timer of point 4.
