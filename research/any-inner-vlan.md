@@ -124,6 +124,21 @@ group, so this shape was its only one. What is not carried over:
   takeover reads the key and the tag from the record, a VPP restart is
   programmed again from the mirror.
 
+## Measured
+
+On one circuit, 4,000 IPoE homes each on its own C-VLAN, on a lab node
+(tests/19-reconnect-storm, its last case, and by hand):
+
+| | A C-VLAN a home | One untagged circuit |
+| --- | --- | --- |
+| login storm, sessions a second | 1,086 | 1,039 and 1,070 |
+
+| Router Advertisements | |
+| --- | --- |
+| RA interval 60 s | 113 a second, one wake a second of 49,000 clocks |
+| the group backup, then active: every line due at once | 4,000 in 151 ms, and again 16 s later (rfc4861 6.2.4, the initial advertisements) |
+| the longest wake of the RA process | 237,000 clocks, 0.11 ms at 2.2 GHz |
+
 ## Exit
 
 `tests/81-any-inner-vlan` on a pair of user planes, both protocols on
