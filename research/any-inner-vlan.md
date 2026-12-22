@@ -32,17 +32,17 @@ circuit a home or cannot run the access network at all.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AIV-1 | In the 1:1 case "the S-Tag/C-Tag pair must be unique within Access Node": the pair names the access loop, so two homes of one circuit with one MAC are two subscribers | TR-101 2.5.1, 2.5.1.2 | open | - |
-| AIV-2 | "At the BNG both S-Tags and C-Tags may be significant": every downstream frame of a home, the control plane's included, carries that home's C-Tag | TR-101 2.5 | open | - |
-| AIV-3 | A home is held to its own C-VLAN: a frame with its source address and MAC on another line's C-VLAN is dropped and counted | TR-101 3.7.2, 3.8.3; ADR 0129 point 3 | open | - |
-| AIV-4 | Unsolicited Router Advertisements reach each home, the timer reset after each to a uniformly distributed value between MinRtrAdvInterval and MaxRtrAdvInterval | rfc4861 6.2.4 | open | - |
-| AIV-5 | An all-nodes RA at a unicast link-layer address is accepted: a node "MUST NOT drop the packet as a result of the use of this form of address mapping" | rfc6085 section 3 | open | - |
-| AIV-6 | A router that ceases to advertise SHOULD send a final RA with a Router Lifetime of zero | rfc4861 6.2.5 | open | - |
-| AIV-7 | A SESSION_ID with the two Ethernet addresses defines a PPPoE session, so two homes with one MAC never hold one SESSION_ID at a time | rfc2516 section 4 | open | - |
-| AIV-8 | A user plane that cannot do this refuses nothing silently: the group is refused by name before an address is given | ADR 0129 point 2 | open | - |
-| AIV-9 | A session stored under the key of an earlier release is ended at restore and its addresses freed | ADR 0129 point 7 | open | - |
-| AIV-10 | A circuit with exact tags keeps its key, its frames and its clocks a packet | ADR 0129 points 1 and 3 | open | - |
-| AIV-11 | A group's switchover carries every home of the circuit, each announced on its own C-VLAN | ADR 0129 point 6; TR-459 4.4.6 | open | - |
+| AIV-1 | In the 1:1 case "the S-Tag/C-Tag pair must be unique within Access Node": the pair names the access loop, so two homes of one circuit with one MAC are two subscribers | TR-101 2.5.1, 2.5.1.2 | done | internal/cp/pipeline TestOneMacOnTwoLinesIsTwoSubscribers; internal/cp/pppoe TestTwoHostsWithOneMacOnTwoLinesAreTwoLinks; tests/81 "One MAC On Two C-VLANs Is Two Homes" |
+| AIV-2 | "At the BNG both S-Tags and C-Tags may be significant": every downstream frame of a home, the control plane's included, carries that home's C-Tag | TR-101 2.5 | done | internal/cp/pipeline TestTheEntityCarriesItsLineOnlyWhereTheCircuitHasMany, TestAnInjectOnACircuitOfManyLinesSaysWhich; internal/dataplane/vpp TestSessionsOfACircuitOfManyLinesHaveTheirOwnTagsAndRA; tests/81 "Every Flow Of Every Home Moves With No Loss", "A PPPoE Home Cleared By The Operator Hears It On Its C-VLAN" |
+| AIV-3 | A home is held to its own C-VLAN: a frame with its source address and MAC on another line's C-VLAN is dropped and counted | TR-101 3.7.2, 3.8.3; ADR 0129 point 3 | done | osvbng-vpp bng_line.h, read by bng-ipoe-input, bng-ipoe-input6 and bng-pppoe-input; tests/81-any-inner-vlan "A Home That Sends On Its Neighbour's C-VLAN Is Dropped And Counted" |
+| AIV-4 | Unsolicited Router Advertisements reach each home, the timer reset after each to a uniformly distributed value between MinRtrAdvInterval and MaxRtrAdvInterval | rfc4861 6.2.4 | done | internal/dataplane/vpp TestSessionsOfACircuitOfManyLinesHaveTheirOwnTagsAndRA, TestTheLinesOfACircuitFollowItsRA; tests/81 "Every Home Is Advertised To For As Long As It Is Online" |
+| AIV-5 | An all-nodes RA at a unicast link-layer address is accepted: a node "MUST NOT drop the packet as a result of the use of this form of address mapping" | rfc6085 section 3 | done | tests/81-any-inner-vlan "Every Home Is Advertised To For As Long As It Is Online" |
+| AIV-6 | A router that ceases to advertise SHOULD send a final RA with a Router Lifetime of zero | rfc4861 6.2.5 | done | internal/dataplane/vpp TestTheLinesOfACircuitFollowItsRA |
+| AIV-7 | A SESSION_ID with the two Ethernet addresses defines a PPPoE session, so two homes with one MAC never hold one SESSION_ID at a time | rfc2516 section 4 | done | internal/cp/pppoe TestASessionIdIsHeldByOneSessionOfAMac |
+| AIV-8 | A user plane that cannot do this refuses nothing silently: the group is refused by name before an address is given | ADR 0129 point 2 | done | internal/cp/pipeline TestALineIsRefusedWhereAMemberCannotHoldIt; internal/dataplane/vpp TestASessionWithoutItsLineIsRefused |
+| AIV-9 | A session stored under the key of an earlier release is ended at restore and its addresses freed | ADR 0129 point 7 | done | internal/cp/pipeline TestARestoreWithdrawsASessionStoredWithoutItsLine, TestACircuitThatChangesItsInnerTagEndsItsSessions |
+| AIV-10 | A circuit with exact tags keeps its key, its frames and its clocks a packet | ADR 0129 points 1 and 3 | done | internal/cp/pipeline TestACircuitWithExactTagsOrNoneIsAsItWas; tests/81 "A Circuit With Exact Tags, A Single Tag Or None Keeps Its Home" |
+| AIV-11 | A group's switchover carries every home of the circuit, each announced on its own C-VLAN | ADR 0129 point 6; TR-459 4.4.6 | done | tests/81-any-inner-vlan "A Switchover Carries Every Home To up2", "A Switchover Back Carries Every Home To up1" |
 
 ## Options the spec leaves open, and the choice
 
