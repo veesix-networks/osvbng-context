@@ -79,6 +79,37 @@ contract itself). Naming: `<domain>.<event>`. The journal-vs-bus rule
 from the ADR: state transitions ride the journal; events notify.
 Losing an event must never lose a subscriber.
 
+**What happened, and what is** (osvbng #866). Most topics are a
+sequence of facts, each of which counts (a session's final report, a
+keepalive timeout), and a subscription buffers them in a bounded FIFO,
+dropped on and counted when full. Two topics say what is instead:
+`state.changed` (this prefix is to be read again) and `up:status` (the
+whole of a user plane's status). There a newer event about the same
+subject makes the waiting one worthless, so a subscription holds the
+newest of each subject (`internal/cp/latest`), hands them over in the
+order the subjects started to wait, and drops none. Its size is
+bounded by the subjects there are. `bus/topics.go`, `subjects`, is the
+list.
+
+A FIFO is wrong for them at any depth, which was measured:
+
+- Every session's stats report moves its entry, so a push interval's
+  wave at 3,795 subscribers is 3,795 notices in a few milliseconds.
+  Through a queue of 256 a CP with one or two CPUs lost nearly all of
+  them, one with four up to 3,538, one with 24 some. A notice names
+  one entry and a stream re-reads that entry alone, so nothing made
+  good a lost one, and an entry that had gone stayed in the client's
+  view.
+- A user plane reports its status after every group of batches it
+  applies, and the Promoter decoded the whole access configuration for
+  each: 47 ms at 4,000 circuits. The report that says a port is down
+  waited behind the ones before it, 12 seconds of them in a full
+  queue of 256, and a deeper queue holds more. The groups are now read
+  once a generation (`access/running.go`).
+
+A broker transport needs the same of these topics: the last value a
+subject, which NATS JetStream and Redis both have.
+
 ## What this replaces in current code
 
 The direct wiring from PR #48's branch: main constructs pipeline and

@@ -661,8 +661,8 @@ rfc5277, 6470, 8639, 8640, 8641, 8072 and 7950 7.16, read from
 `gnmi/subscribe.go` did in one function becomes three types both
 frontends import and neither owns (the addendum, "The shared
 subscription abstraction"): `Hub` (one per CP, built on the bus,
-fans `Event{Commit, Prefix}` to every registered stream over a
-channel of 64 and drops with a warning when a stream is full, OS-35),
+fans `Event{Commit, Prefix}` to every registered stream, which holds
+one trigger a prefix and never drops one, OS-35, osvbng #866),
 `Stream` (the terms: `Paths`, `OnChange`, `Sample` with `Anchor`,
 `Heartbeat`, `Dampening`, `Stop`, an `Assemble` func and a `Sink`;
 `Run` takes the first view, calls `Initial`, registers, and loops:
@@ -929,7 +929,7 @@ CFG-3; OS-3's publication half):
 | NC-76 | `netconf/subscribe.go` kill (subscription-terminated), `netconf/monitoring.go` streams and subscriptions, `netconf/modules.go` features | `TestEstablishModifyDeleteKill`, `TestSubscriptionsProvider` |
 | NC-77 | `subscription/stream.go` (anchor, dampening), `netconf/push.go` (push-update, the patch, counters omitted, excluded-change, sync-on-start) | `subscription.TestStreamDampeningCoalesces`, `TestPeriodicPush`, `TestOnChangePush`; tests/35 "Dampening Coalesces A Storm" |
 | NC-78 | `netconf/subscribe.go` modify and resync | `TestEstablishModifyDeleteKill`, `TestOnChangePush` (resync) |
-| NC-79 | `subscription/hub.go` (the drop), `subscription/stream.go` (one goroutine, the view diffed on the next trigger), `netconf/push.go` (the empty push-update) | `subscription.TestHubFansOutAndDropsSlowStreams`, `TestPeriodicPush`; tests/35 "A Slow Subscriber Drops A Batch And Not The CP" |
+| NC-79 | `subscription/hub.go` (one trigger waits a prefix), `subscription/stream.go` (one goroutine, a tick it is late for skipped), `netconf/push.go` (the empty push-update) | `subscription.TestEveryEntryOfAWaveReachesASlowStream`, `TestPeriodicPush`; tests/35 "A Slow Subscriber Drops A Batch And Not The CP" |
 | CFG-3 | gNMI Subscribe (`gnmi/subscribe.go` over the shared package) and the netconf publication | gNMI's subscribe tests, tests/28; tests/35 |
 | OS-3 (publication) | `netconf/push.go` | tests/35 "A Periodic Push Carries The Subscribers Tree At Its Cadence" |
 
