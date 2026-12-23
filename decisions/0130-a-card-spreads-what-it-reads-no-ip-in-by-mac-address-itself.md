@@ -64,12 +64,14 @@ was withdrawn for the X710.
    passed 1.4 of 400 million frames at 33 Mpps, where whole octets
    passed every one.
 5. **A ConnectX gives tables past its own only to a process with
-   CAP_SYS_RAWIO.** The user plane's container does not hold it
-   (tests/44, tests/49). Refused the tables, the source address alone
-   names the queue, by 256 rules in the card's own table. What
-   subscribers send is spread; what an L2 line hands back from one
-   MAC address is not. A user plane installed on the host has the
-   capability and gets both.
+   CAP_SYS_RAWIO, so the user plane's container holds it.** Brandon's
+   ruling (2026-12-23): the box's compose file and the chart, for a
+   user plane with an mlx5 port, add the capability. A user plane
+   installed on the host has it already. A process without it is
+   refused the tables and falls to the source address alone, 256
+   rules in the card's own table: what subscribers send is spread,
+   what an L2 line hands back from one MAC address is not, and the
+   log says which it got.
 6. **An 82599 reads IP behind two tags in its double VLAN mode, and
    nothing else is added.** The plugin puts a port in the mode while
    it has a sub-interface with two tags, for one outer TPID a port,
@@ -104,9 +106,10 @@ was withdrawn for the X710.
   Its hardware delivers by destination MAC address to separate
   queues, which is the open research of osvbng #883: a MAC address a
   worker.
-- Whether the user plane's container is given CAP_SYS_RAWIO, for
-  point 4 in place of point 5, is an operator's security choice and
-  is not made here.
+- The user plane's container holds one more capability,
+  CAP_SYS_RAWIO, which also admits raw I/O port access. It was held
+  out before (tests/44, tests/49 asserted its absence); an operator
+  who removes it keeps the spread by source address.
 - A ConnectX port holds 256 rules for the spread, or 256 and 256 a
   queue with tables; made in under a second at 24 queues.
 - Resilience: the rules are a port's, made at its start on every
