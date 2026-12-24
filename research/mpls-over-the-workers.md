@@ -1,6 +1,6 @@
 # Research note: MPLS over every worker (the dataplane's receive spread)
 
-- Issue: osvbng #908
+- Issue: osvbng #908, #909
 - Phase 1 step or work package: none, asked for on 2026-12-24
 - Feeds ADRs: none new; ADR 0130 (a card spreads what it can itself) and
   ADR 0131 point 5 (a worker shares out what no card reads)
@@ -35,6 +35,8 @@ the labels. What spreads it on the other two?
 | MPLS-SPREAD-2 | A device that does not hash MPLS has its MPLS shared over the workers, one flow on one worker | osvbng #908 | done | tests/82-card-spread MPLS Is Shared Out Where The Card Does Not Hash It |
 | MPLS-SPREAD-3 | A device that hashes MPLS, and a port with MPLS off, never run the node | ADR 0130 point 1 | done | tests/82-card-spread MPLS Is Shared Out Where The Card Does Not Hash It |
 | MPLS-SPREAD-4 | A port that joins an aggregate, or leaves it, has the node as the aggregate's MPLS says, from then on | osvbng #908 | done | tests/62-hw-lag A Member That Joins Once MPLS Is On Has It Shared Out Too |
+| MPLS-SPREAD-5 | IP behind two tags a device does not read, and all a layer 2 line carries, are shared over the workers as MPLS is; what the device hashed is left where it arrived | osvbng #909 | done | tests/82-card-spread Circuits And Lines The Card Cannot Hash Are Shared Out |
+| MPLS-SPREAD-6 | The first receive queues of two ports are two workers', while there are enough | osvbng #909 | open | measured below; no suite reads it |
 
 ## Options, and the choice
 
@@ -67,6 +69,38 @@ that receives.
 
 Not measured: the gain with a subscriber's work behind the label, which is
 larger than a bare route's.
+
+## Every other kind (osvbng #909)
+
+An 82599, its virtual functions and an X710's mark each frame they hashed
+(RTE_MBUF_F_RX_RSS_HASH), so one rule covers what is left whatever it is: a
+frame without the mark is handed to a worker by its flow. PPPoE sessions and
+the calls of an L2TP tunnel keep to their own nodes, which know their
+workers. A line's frames go to a twin of bng-l2gw-input on their worker,
+since a frame handed over is on no feature arc and would miss its line.
+
+128 flows a kind, eight workers: IP behind an outer 0x88a8 beside 0x8100
+circuits, every tag layout of a line in both directions, one MAC pair with a
+C-VLAN a flow, and on a virtual function IP behind either pair of tags, all
+on seven workers where one had them. What the card hashed did not move.
+
+An 82599 at 10G, one port in and out, 76 octet frames, five seconds a rate:
+
+| Kind | One worker | Spread |
+| --- | --- | --- |
+| 0x88a8 QinQ to an IPv4 route | none lost at 11 Mpps, 11.9 through of 12.9 | 12.9, none lost |
+| A line | none lost at 10, 11.5 through of 12.9 | 12.9, none lost |
+
+Order: 256 numbered flows in 48,000 frames at 0.5, 2, 5 and 10 Mpps, read
+where the box sends them; none left behind an earlier one of its flow. The
+reader finds a pair swapped by hand.
+
+Two 82599 ports with a queue a worker: both first queues were worker 1's, and
+are workers 1 and 2's.
+
+An X710's virtual function takes no circuit of two tags. What a TRex port
+leaves in an X710's registers gave it one hash for all IPv6 from the core
+until the card was reset.
 
 ## v0 behavior and audited defects
 
