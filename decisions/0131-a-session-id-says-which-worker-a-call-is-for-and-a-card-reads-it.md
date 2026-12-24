@@ -70,29 +70,45 @@ Proposed by the session that measured it, for Brandon to rule on.
    arrives on is given none of the port's calls while such workers are
    a quarter of them at most, so a call that grows does not take the
    clocks the others are shared out with. The node comes onto a port
-   when a worker meets a thousand such calls and leaves it when the
-   card has delivered every call for thirty seconds.
-6. **The 0 in a tunnel id is how a rule tells the two layouts of
+   when a worker meets a thousand such messages, at that event, and
+   leaves it when the card has delivered every call for thirty seconds.
+   **That thirty seconds is a constant of the product's own** (point
+   13). A frame handed over goes on at ethernet-input, since its place
+   on the receive arc may be gone by then; bng-pppoe-spread did resume
+   the arc, and does the same now, because this node changes the arc of
+   a port with subscribers on it.
+6. **The control plane puts a tunnel's control messages in order.** No
+   card can test the T bit either, so they arrive on several workers. A
+   message ahead of its turn is held until the ones before it are here
+   (rfc2661 5.8's first option, where the second was taken), up to the
+   window we advertise, and never acknowledged while it waits.
+7. **The 0 in a tunnel id is how a rule tells the two layouts of
    rfc2661 3.1 apart.** With the L bit the Length field moves both ids
    two octets, and no card can test the bit and read the ids in one
    rule.
-7. **The rules name the local tunnel addresses**, which bng_l2tp gives
+8. **The rules name the local tunnel addresses**, which bng_l2tp gives
    both plugins, so a subscriber's own UDP flow to port 1701 keeps its
    hash and its order.
-8. **An X710 with a port left on its kernel driver is told to take no
+9. **An X710 with a port left on its kernel driver is told to take no
    tunnel port** before a ConnectX beside it is given 1701: its table is
    the whole card's, and its own rules would match nothing.
 
 Chosen in Brandon's place, each for him to overrule:
 
-9. Four bits. A tunnel holds 61,440 calls and a local address 4,095
+10. Four bits. A tunnel holds 61,440 calls and a local address 4,095
    tunnels; `session-limit` and `tunnel-limit` above those are those.
-10. The spread at receive of point 5 stands where no card can do it,
+11. The spread at receive of point 5 stands where no card can do it,
     against the ruling of 2026-12-22 that no worker stands in front of
     the others: an IPv6 tunnel and calls past 2,047 on an 82599, the
     second two tag layout on an X710, a virtual function.
-11. No port a tunnel. bngblaster speaks 1701 to 1701 alone and the
+12. No port a tunnel. bngblaster speaks 1701 to 1701 alone and the
     rules match the port.
+13. The thirty seconds of point 5, and the same after which a worker no
+    tunnel arrives on any more is given calls again. No frame waits for
+    either: a port that keeps the node past its need pays some 50 clocks
+    a frame, and every call is on its worker meanwhile. The event that
+    could replace the first, the card's rules being in, says nothing of
+    a tunnel the rules do not read.
 
 ## Consequences
 
