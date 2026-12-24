@@ -102,7 +102,7 @@ and prints the difference; the figures stay counters in the model.
 ## Measured
 
 On a user plane with one worker at its limit: the statistics memory was listed
-and read while 8 million frames a second passed. The entries above are from
+and read during a rate trial, the worker taking 100 packets at a time. The entries above are from
 that reading; what the reads themselves cost is CAP-5's test to say.
 
 ## Two decisions for the maintainer
