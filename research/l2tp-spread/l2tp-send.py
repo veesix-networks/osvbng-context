@@ -14,6 +14,9 @@ is what a card is asked to read. --hi puts i in the high octet.
 """
 import socket, struct, sys
 
+# --dst2 sends to another address than the tunnel's, which no rule should steer
+DST = 9 if "--dst2" in sys.argv else 1
+
 def csum(b):
     s = sum(struct.unpack("!%dH" % (len(b) // 2), b))
     while s >> 16:
@@ -22,13 +25,13 @@ def csum(b):
 
 def v4(payload, frag=0):
     h = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(payload), 7, frag, 64, 17, 0,
-                    bytes([192, 0, 2, 1]), bytes([198, 51, 100, 1]))
+                    bytes([192, 0, 2, 1]), bytes([198, 51, 100, DST]))
     return h[:10] + struct.pack("!H", csum(h)) + h[12:] + payload
 
 def v6(payload):
     return struct.pack("!IHBB16s16s", 0x60000000, len(payload), 17, 64,
                        bytes.fromhex("20010db8000000000000000000000001"),
-                       bytes.fromhex("20010db8000000000000000000000002")) + payload
+                       bytes.fromhex("20010db80000000000000000000000%02x" % (DST + 1))) + payload
 
 def udp(payload, sport=1701, dport=1701):
     return struct.pack("!HHHH", sport, dport, 8 + len(payload), 0) + payload
@@ -73,7 +76,8 @@ def main():
     s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
     s.bind((ifname, 0))
     n = 0
-    for k in kinds:
+    times = next((int(a[8:]) for a in sys.argv if a.startswith("--times=")), 1)
+    for k in kinds * times:
         kid, tags, ver, L, S, O = KINDS[k]
         src = bytes([0x02, 0, 0, 0, 0, kid])
         for i in range(256):

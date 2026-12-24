@@ -119,58 +119,73 @@ with every one on its bucket's queue.
   in, 4 on one queue (the two tag layouts the port's one set of rules
   does not read). 774 rules held with no refusal. The 45 kinds
   unchanged, but for L2TP whose ids follow no scheme.
-- 82599: no rule that reads the session id. The driver took
-  `eth / ipv4 / udp / raw offset 46` and the card sent every IPv4 UDP
-  frame to the rule's queue whatever the two octets were; 953 frames
-  of the other kinds moved. The rule was removed.
+- 82599: testpmd cannot ask it. A rule of `eth / ipv4 / udp / raw` is
+  taken by the driver's 5-tuple parser (`cons_parse_ntuple_filter`),
+  which stops at a UDP item with no fields and never reads the raw one:
+  every UDP frame went to the queue, which this note first recorded as
+  the card's own limit. It is not. `x520flow.c` asks the flow director
+  itself, with the IPv4 mask its parser insists on and a mark, which the
+  5-tuple parser refuses: exact session ids arrived on the queues named,
+  at octet 46 untagged, 48 with the Length, 50 behind one tag, 2.7 us a
+  rule. Two tags match at 54 once the card is in its double VLAN mode
+  (osvbng-vpp patch 0019).
 
 ## Measured in VPP, with the change built
 
-osvbng-vpp with patch 0021 and bng_l2tp's hand-off, eight workers, a
-queue each, one tunnel a family and 256 terminated sessions with the
-probe's ids. "Worked" is `show runtime`'s packets of bng-l2tp-input a
-thread; "handed off" is the node's own counter.
+osvbng-vpp with patches 0021 and 0022, eight workers, a queue each, one
+tunnel a family and 256 terminated sessions with the probe's ids.
+"Card" is frames given to the call's own worker by the card or the
+kernel; "software" is frames that arrived on one worker and were shared
+out by bng-l2tp-spread. Every frame of every kind was worked.
 
-| Card | Rules the port logged | Worked a worker, IPv4 and IPv6 | Handed off |
-| --- | --- | --- | --- |
-| X710 | 255 an address, 510 for two | 128 and 64 on each of eight | 0 |
-| ConnectX-5, port 1701 registered | 998 for two addresses | 128 and 64 on each of eight | 0 |
-| ConnectX-5, not registered | 998, matching nothing | 1,024 and 512 on one, then 128 and 64 on each | 896 and 448 |
-| 82599 | none | 1,024 on one and 512 on another, then 128 and 64 on each | 896 and 448 |
+| Tags, IPv4 unless said | ConnectX-5 | X710 | 82599 | af_packet, a veth |
+| --- | --- | --- | --- | --- |
+| None, with and without the Length | card | card | card | kernel |
+| One 0x8100 | card | card | card | kernel |
+| 0x8100, 0x8100 | card | card | card | kernel |
+| 0x88a8, 0x8100 | card | software | not run | kernel |
+| None or one, IPv6 | card | card | software | kernel |
+| Two, IPv6 | card | software | not run | kernel |
 
-The rate, on a ConnectX-5 Ex at 100G (design/load.md's rig: TRex on
-the peer node, the box's CPUs isolated, flow control off at both
-ends, the product's `no-multi-seg`). The box is an LNS: one tunnel
-from one address pair in on one port, 32,768 terminated sessions,
-each inner packet checked against its session and routed out of the
-other port. A rate passes when the generator received what it sent
-and the box decapsulated and sent on the same count, over ten
-seconds. `research/l2tp-spread/l2tp_lns.py` is the profile.
+- An X710 reads the one two tag layout its port's sub-interfaces ask
+  for. An 82599 reads one offset, the first bng_l2tp met, and the three
+  rows were run a tunnel at a time.
+- VXLAN on UDP 4789 beside the ConnectX's rules, 256 flows: spread over
+  eight workers and every one decapsulated, with UDP 1701 registered and
+  with the host's own vxlan devices on 4789 and 8472 too.
+
+The rate, on a ConnectX-5 Ex at 100G (design/load.md's rig: TRex on the
+peer node, the box's CPUs isolated, flow control off at both ends). The
+box is an LNS: one tunnel from one address pair in on one port, a random
+one of 32,768 sessions a frame, each inner packet checked against its
+session and routed out of the other port. A rate passes when the
+generator received what it sent and the box decapsulated and sent on the
+same count, five seconds a trial.
 
 | Case | Frame | Highest rate with no loss | Next rate tried |
 | --- | --- | --- | --- |
-| One worker: the calls of one bucket | 128 | 4.0 Mpps, 4.7 Gb/s | 4.5 Mpps lost 3.0 million of 45 |
-| One worker | 512 | 4.0 Mpps, 17.0 Gb/s | 5 Mpps lost 9.4 million of 50 |
-| Eight workers, the card spreads | 128 | 24 Mpps, 28.4 Gb/s | 28 Mpps lost 17 million of 280 |
-| Eight workers, the card spreads | 512 | 23 Mpps, 97.9 Gb/s: the port's rate | none: the link is full |
-| Eight workers, the hand-off spreads (port not registered) | 128 | 5 Mpps, 5.9 Gb/s | 6 Mpps lost 3.2 million of 60 |
+| One worker | 512 | 4 Mpps, 17.0 Gb/s | 5 Mpps lost 4.2 million of 25 |
+| Eight workers, the card delivers | 128 | 21 Mpps, 24.9 Gb/s | 22 Mpps lost 0.3 million of 110 |
+| Eight workers, the card delivers | 512 | 21 Mpps, 89.4 Gb/s | 22 Mpps lost 9.6 million of 110 |
+| Eight workers, software | 128 | 12 Mpps, 14.2 Gb/s | 13 Mpps lost 4.8 million of 52 |
+| The same behind 0x8100, 0x8100 | 128 | 12 Mpps | 13 Mpps lost 5.9 million of 65 |
+| Software, eight sessions active | 512 | 11 Mpps, 46.8 Gb/s | 12 Mpps lost 0.7 million of 60 |
 
-- With the card spreading, each worker worked exactly an eighth
-  (28,749,998 or 28,749,999 of 229,999,987 at 512 octets) at 117
-  clocks a packet in bng-l2tp-input, and nothing was handed off.
-- With the hand-off, the worker the tunnel arrives on spends 75
-  clocks in bng-l2tp-input a packet and is the bound: it receives,
-  parses to the L2TP header and hands off 5 Mpps, where it decapsulated
-  and forwarded 4. The other seven then have room to spare.
-- One tunnel beside plain routed IP from 65,536 sources, 10 Mpps of
-  each at 256 octets for 20 seconds (44 Gb/s): 400,000,003 sent,
-  400,000,002 sent on by the box, the tunnel's 200 million exactly
-  25,000,000 a worker and the IP spread by the card's hash as before.
-
-Not measured: a LAC's bridge at a rate (its receive is the same
-header and the same rules), IPv6 at a rate, PPPoE and L2TP at a rate
-on one port (their rules are shown not to touch each other frame by
-frame, above), anything at a rate on the X710 or the 82599.
+- **An earlier version of this table said 23 Mpps, 97.9 Gb/s, for 32,768
+  sessions.** They were configured, and the generator's session ids, a
+  fixed step through the range, reached eight of them. The sessions that
+  received are counted now.
+- Held: 12 Mpps in software for 30 seconds, 360 million frames, and 8
+  Mpps for 35 seconds while the node left the port, 280 million, none
+  lost.
+- One call at 6 Mpps beside 4 Mpps of the others, in software: 9.6
+  million frames lost, every one on that call's worker. The six other
+  workers each worked 3,428,571 or 3,428,572, their share exactly.
+- A tunnel that first arrives at 10 Mpps loses 49,357 frames, 5 ms,
+  while the node comes on, and none when it returns after 34 seconds of
+  silence. Where in the 5 ms they go is not taken apart.
+- The first design handed calls off in bng-l2tp-input, behind the IP
+  path, and gave the arriving worker its own share: 5 Mpps.
 
 ## How each card does it, and what it cannot
 
@@ -224,42 +239,50 @@ exact match, not a walk.
   and the other three stay on one queue.
 - The receive path stayed the vector one.
 
-**82599 (ixgbe).** Its flow director compares two octets at one
-offset in the first 64, with one mask bit for both: no bits of a
-word, so no bucket. An exact session id a rule would be 8,000 rules
-at most, one offset a port (so one of with or without L, one tag
-depth, IPv4 alone since IPv6 puts the ids past octet 64), and as
-DPDK drives it the octets were not compared at all. Nothing in this
-card spreads one tunnel.
+**82599 (ixgbe).** Its flow director compares two octets at one offset
+in the first 64, whole: no bits of a word, so no bucket, and an exact
+rule a call. The perfect filters are 2,047 for 64 KB of the 512 KB
+receive buffer, which is what DPDK asks for. One offset for all rules of
+the port, and it depends on the tags and on whether the peer sets L,
+which nothing says beforehand: bng_l2tp reads it from the first frames
+it shares out and tells the card. IPv4 alone: behind an IPv6 header the
+ids are past octet 64.
 
-**No card to ask** (af_packet in the container rig, virtio, a VF
-without the PF's rules). One queue, or queues by 5-tuple.
+**No card to ask** (af_packet: a container, a veth). The kernel picks a
+queue by its flow hash, which is one for a tunnel, and osvbng opened one
+queue anyway. A fanout group can run a program instead
+(`PACKET_FANOUT_CBPF`): the plugin's reads the session id for a tunnel of
+ours, hashes the addresses and ports of other IP behind up to two tags,
+and the MAC addresses of the rest.
+
+**A virtual function** has none of its PF's rules and is not measured:
+its tunnel is shared out in software.
 
 ## The path where the card does not spread
 
-bng_l2tp already hands a packet to its session's owner through the
-node's own frame queue when the session has a policer or a scheduler
-(ADR 0079 point 6). The same queue now carries a data message to its
-bucket's worker when it arrives elsewhere, before any lookup: the
-bucket is in the header and its worker is arithmetic, 1 + (bucket -
-1) % workers, the queue the card's rules name. On a ConnectX-5 and an
-X710 the hand-off is never taken: the card delivered the packet
-there. On an 82599 and where there is no card it is the spread: the
-worker the tunnel arrives on reads the header and hands the packet
-on, and the lookup, decapsulation, the session's checks and the
-inner forwarding run on the bucket's worker. A session's owner is
-chosen as before (by its address, so its NAT mapping shares the
-worker), and a session with a policer or a scheduler still takes its
-one hop to it. This is ADR 0119's shape for PPPoE (ADR 0130 point 7),
-not a node in front of the port.
+bng-l2tp-spread is a feature of the port's receive arc ahead of
+ethernet-input, as bng-pppoe-spread is (ADR 0119). It needs no table for
+the worker: the id says it. The worker a tunnel arrives on is given none
+of the port's calls while such workers are a quarter at most; past that
+every worker fronts some tunnel and sparing them would leave the calls to
+the few others.
 
-What the one worker in front bounds is measured above: 5 Mpps on
-the lab's hardware, which is a 10G port's rate at frames of 250
-octets and more and short of it below. A node ahead of
-ethernet-input that reads to the session id and hands off there, as
-bng-pppoe-spread does for PPPoE (ADR 0119), would leave that worker
-the receive alone. It is not built: nothing measured needs it yet on
-a 10G card, and it is the first thing to build when something does.
+A frame handed over goes to ethernet-input and not on along the arc: its
+place there is an index of the port's feature configuration, and a change
+of the port's features while it is in the ring frees that. The first
+build resumed from one so freed and ended VPP when the node left a port
+under load.
+
+## The control channel
+
+A card's rule cannot test the T bit, so a tunnel's control messages,
+which carry a call's session id once it has one, arrive on several
+workers too, and reach the control plane a few microseconds out of
+order. rfc2661 5.8 lets a receiver queue them or discard them; osvbng
+discarded, so each waited for the peer's retransmission a second later.
+With bngblaster's 1,000 calls in one tunnel, 71 were up after two
+minutes. Held for their turn, up to the window we advertise: 1,000 in 26
+seconds, 594 messages early in one run and not one sent again.
 
 ## Requirement ledger
 
@@ -317,7 +340,7 @@ v0 had no L2TP dataplane of its own and nothing to port.
 - A second access protocol: nothing here names one. The ids are the
   L2TP component's.
 - A second transport: the tunnel's outer tags are read as measured
-  above; another outer encapsulation falls to the hand-off.
+  above; another outer encapsulation falls to the spread at receive.
 - A non-VPP user plane: gets ids with buckets and may use them or
   not. Nothing crosses the contract.
 - Hardcoded policy: none. Four bits is the wire format of an id, not
