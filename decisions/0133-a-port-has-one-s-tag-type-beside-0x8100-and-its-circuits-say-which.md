@@ -1,6 +1,6 @@
 # ADR 0133 - A port has one S-tag type beside 0x8100, and its circuits say which
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Deciders: Brandon
 
