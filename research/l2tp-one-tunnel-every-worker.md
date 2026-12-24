@@ -124,6 +124,54 @@ with every one on its bucket's queue.
   frame to the rule's queue whatever the two octets were; 953 frames
   of the other kinds moved. The rule was removed.
 
+## Measured in VPP, with the change built
+
+osvbng-vpp with patch 0021 and bng_l2tp's hand-off, eight workers, a
+queue each, one tunnel a family and 256 terminated sessions with the
+probe's ids. "Worked" is `show runtime`'s packets of bng-l2tp-input a
+thread; "handed off" is the node's own counter.
+
+| Card | Rules the port logged | Worked a worker, IPv4 and IPv6 | Handed off |
+| --- | --- | --- | --- |
+| X710 | 255 an address, 510 for two | 128 and 64 on each of eight | 0 |
+| ConnectX-5, port 1701 registered | 998 for two addresses | 128 and 64 on each of eight | 0 |
+| ConnectX-5, not registered | 998, matching nothing | 1,024 and 512 on one, then 128 and 64 on each | 896 and 448 |
+| 82599 | none | 1,024 on one and 512 on another, then 128 and 64 on each | 896 and 448 |
+
+The rate, on a ConnectX-5 Ex at 100G (design/load.md's rig: TRex on
+the peer node, the box's CPUs isolated, flow control off at both
+ends, the product's `no-multi-seg`). The box is an LNS: one tunnel
+from one address pair in on one port, 32,768 terminated sessions,
+each inner packet checked against its session and routed out of the
+other port. A rate passes when the generator received what it sent
+and the box decapsulated and sent on the same count, over ten
+seconds. `research/l2tp-spread/l2tp_lns.py` is the profile.
+
+| Case | Frame | Highest rate with no loss | Next rate tried |
+| --- | --- | --- | --- |
+| One worker: the calls of one bucket | 128 | 4.0 Mpps, 4.7 Gb/s | 4.5 Mpps lost 3.0 million of 45 |
+| One worker | 512 | 4.0 Mpps, 17.0 Gb/s | 5 Mpps lost 9.4 million of 50 |
+| Eight workers, the card spreads | 128 | 24 Mpps, 28.4 Gb/s | 28 Mpps lost 17 million of 280 |
+| Eight workers, the card spreads | 512 | 23 Mpps, 97.9 Gb/s: the port's rate | none: the link is full |
+| Eight workers, the hand-off spreads (port not registered) | 128 | 5 Mpps, 5.9 Gb/s | 6 Mpps lost 3.2 million of 60 |
+
+- With the card spreading, each worker worked exactly an eighth
+  (28,749,998 or 28,749,999 of 229,999,987 at 512 octets) at 117
+  clocks a packet in bng-l2tp-input, and nothing was handed off.
+- With the hand-off, the worker the tunnel arrives on spends 75
+  clocks in bng-l2tp-input a packet and is the bound: it receives,
+  parses to the L2TP header and hands off 5 Mpps, where it decapsulated
+  and forwarded 4. The other seven then have room to spare.
+- One tunnel beside plain routed IP from 65,536 sources, 10 Mpps of
+  each at 256 octets for 20 seconds (44 Gb/s): 400,000,003 sent,
+  400,000,002 sent on by the box, the tunnel's 200 million exactly
+  25,000,000 a worker and the IP spread by the card's hash as before.
+
+Not measured: a LAC's bridge at a rate (its receive is the same
+header and the same rules), IPv6 at a rate, PPPoE and L2TP at a rate
+on one port (their rules are shown not to touch each other frame by
+frame, above), anything at a rate on the X710 or the 82599.
+
 ## How each card does it, and what it cannot
 
 **ConnectX-5 (mlx5).** The card matches nothing in a UDP payload by
@@ -191,32 +239,42 @@ without the PF's rules). One queue, or queues by 5-tuple.
 
 bng_l2tp already hands a packet to its session's owner through the
 node's own frame queue when the session has a policer or a scheduler
-(ADR 0079 point 6). The owner becomes the bucket's worker for every
-session, and the hand-off is taken whenever a packet arrives
-elsewhere. On a ConnectX-5 and an X710 it is never taken: the card
-delivered the packet to the owner. On an 82599 and where there is no
-card it is the spread: the worker the tunnel arrives on reads the
-header and hands the packet on, and decapsulation, the session's
-checks and the inner forwarding run on the owner. This is ADR 0119's
-shape for PPPoE (ADR 0130 point 7), not a node in front of the port.
+(ADR 0079 point 6). The same queue now carries a data message to its
+bucket's worker when it arrives elsewhere, before any lookup: the
+bucket is in the header and its worker is arithmetic, 1 + (bucket -
+1) % workers, the queue the card's rules name. On a ConnectX-5 and an
+X710 the hand-off is never taken: the card delivered the packet
+there. On an 82599 and where there is no card it is the spread: the
+worker the tunnel arrives on reads the header and hands the packet
+on, and the lookup, decapsulation, the session's checks and the
+inner forwarding run on the bucket's worker. A session's owner is
+chosen as before (by its address, so its NAT mapping shares the
+worker), and a session with a policer or a scheduler still takes its
+one hop to it. This is ADR 0119's shape for PPPoE (ADR 0130 point 7),
+not a node in front of the port.
 
-What the one worker in front then bounds is a clocks figure to
-measure, with the load case.
+What the one worker in front bounds is measured above: 5 Mpps on
+the lab's hardware, which is a 10G port's rate at frames of 250
+octets and more and short of it below. A node ahead of
+ethernet-input that reads to the session id and hands off there, as
+bng-pppoe-spread does for PPPoE (ADR 0119), would leave that worker
+the receive alone. It is not built: nothing measured needs it yet on
+a 10G card, and it is the first thing to build when something does.
 
 ## Requirement ledger
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| L2TP-SPREAD-1 | A session id we assign has a bucket, 1 to 15, in its top four bits, and a tunnel id we assign has zero there | this note, "What the header gives us" | open | - |
-| L2TP-SPREAD-2 | Buckets are given to a tunnel's calls evenly | Brandon, 2026-12-24 | open | - |
-| L2TP-SPREAD-3 | A bucket means the same on every member of a resilience group, and each user plane maps it to a worker of its own | CLAUDE.md rule 5 | open | - |
-| L2TP-SPREAD-4 | A session's owner is its bucket's worker, and a packet that arrives elsewhere is handed to it | ADR 0079 point 6, ADR 0119 | open | - |
-| L2TP-SPREAD-5 | A ConnectX and an X710 deliver a call's packets to its bucket's queue, with or without L, S and O, IPv4 and IPv6, untagged and behind one tag | measured above | open | - |
-| L2TP-SPREAD-6 | Behind two tags a ConnectX does the same for both TPIDs and families, and an X710 for one layout a port | measured above | open | - |
-| L2TP-SPREAD-7 | The rules match only what is addressed to a local tunnel address on port 1701, so a subscriber's own UDP flow to port 1701 keeps its hash and its order | this note, "Interference" | open | - |
-| L2TP-SPREAD-8 | No frame of another kind changes queue when the rules are added | measured above | open | - |
-| L2TP-SPREAD-9 | A rule a card refuses is said once and the port forwards as before | ADR 0130 point 1 | open | - |
-| L2TP-SPREAD-10 | The ports stay as they were for the tunnel's life | rfc2661 sec 8.1 | open | - |
+| L2TP-SPREAD-1 | A session id we assign has a bucket, 1 to 15, in its top four bits, and a tunnel id we assign has zero there | this note, "What the header gives us" | done | `TestSessionIdsCarryABucketGivenEvenly`, `TestAllocatedIdsAreRandomNonZeroAndQuarantined` |
+| L2TP-SPREAD-2 | Buckets are given to a tunnel's calls evenly | Brandon, 2026-12-24 | done | `TestSessionIdsCarryABucketGivenEvenly` |
+| L2TP-SPREAD-3 | A bucket means the same on every member of a resilience group, and each user plane maps it to a worker of its own | CLAUDE.md rule 5 | open | the bucket is in the id and bng_l2tp maps it per user plane; a switchover between members of different worker counts is not yet a case |
+| L2TP-SPREAD-4 | A call's data is worked on its bucket's worker, and a packet that arrives elsewhere is handed to it before any lookup | ADR 0079 point 6, ADR 0119 | open | measured in VPP above on a ConnectX-5 without its port registered and on an 82599; no suite case yet |
+| L2TP-SPREAD-5 | A ConnectX and an X710 deliver a call's packets to its bucket's queue, with or without L, S and O, IPv4 and IPv6, untagged and behind one tag | measured above | open | measured above, testpmd and VPP, both cards; `TestRegisterL2TPPortMakesAVxlanDeviceOnPort1701AndBringsItUp` and `TestTheCardsAreGivenL2tpsPortOnceWhereAPortIsAConnectX` for the port; no suite case yet |
+| L2TP-SPREAD-6 | Behind two tags a ConnectX does the same for both TPIDs and families, and an X710 for one layout a port | measured above | open | measured with testpmd; patch 0021 makes no two tag rules for an X710 yet |
+| L2TP-SPREAD-7 | The rules match only what is addressed to a local tunnel address on port 1701, so a subscriber's own UDP flow to port 1701 keeps its hash and its order | this note, "Interference" | open | measured on the X710 with testpmd: the same frames to another address kept the card's hash; no suite case yet |
+| L2TP-SPREAD-8 | No frame of another kind changes queue when the rules are added | measured above | open | measured above, 5,760 frames of 45 kinds on both cards; no suite case yet |
+| L2TP-SPREAD-9 | A rule a card refuses is said once and the port forwards as before | ADR 0130 point 1 | open | patch 0021 logs the first refusal and removes its rules; not exercised |
+| L2TP-SPREAD-10 | The ports stay as they were for the tunnel's life | rfc2661 sec 8.1 | done | unchanged: `TestL2tpPeerPortChangesInPlace` |
 
 ## Options the spec leaves open, and the choice
 
@@ -271,8 +329,8 @@ v0 had no L2TP dataplane of its own and nothing to port.
 
 ## Exit
 
-- osvbng-vpp: bng_l2tp's perf suite with packets arriving on and off
-  their owner; patch 0021's rules on both cards.
-- osvbng: `internal/cp/l2tp` id tests; tests/82-card-spread with the
-  16 kinds; a load case with one tunnel, every worker receiving and
-  no flow losing a packet.
+- osvbng-vpp: patch 0021 and bng_l2tp's hand-off, measured as above.
+- osvbng: `internal/cp/l2tp` id tests, the port's two tests.
+- Owed, and what the open rows wait for: tests/82-card-spread with
+  the 16 kinds against a box that has an L2TP circuit, and a load
+  profile with one tunnel in tests/66.

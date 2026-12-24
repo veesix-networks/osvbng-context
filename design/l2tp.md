@@ -3914,6 +3914,20 @@ vbng #593's to write.
 | L2TP-V6-10, L2TP-V6-13 | `lns.go` `IPv6`: the source must be the peer's link-local, the binding is the session's, the reply is injected at the session entity to that source | `TestInBandDhcpv6IsServedOnTheSessionsBinding`, `TestADhcpv6SourceThatIsNotThePeersLinkLocalIsDropped`; tests/46 "dhcp6c Is Given An Address And A Delegated Prefix Inside The Session" |
 | L2TP-V6-11, L2TP-V6-12 | `lns.go` `IPv6`: no MAC is stamped, the evidence holds the DUID and the IAIDs; the engine compares nothing else | `TestAClientWithADuidThatHoldsNoLinkLayerAddressIsServed`, `TestANewDuidOnTheSessionTakesTheBindingOver`; tests/46 "The Binding Survives A CP Restart And A Renew Is Answered" |
 
+### One tunnel on every worker (the SPREAD group, osvbng #882, ADR 0131)
+
+The ledger is research/l2tp-one-tunnel-every-worker.md's.
+
+| Id | Where | Test |
+|---|---|---|
+| L2TP-SPREAD-1, 2 | `internal/cp/l2tp/call.go`, `idAllocator`: `newIDAllocator` for tunnel ids below 0x1000, `newSessionIDAllocator` for a bucket in the top four bits, the least used first | TestSessionIdsCarryABucketGivenEvenly, TestAllocatedIdsAreRandomNonZeroAndQuarantined |
+| L2TP-SPREAD-1, the limits | `internal/cp/l2tp/delivery.go`, `renderTunnelProfile`: a limit unset or above the ids there are is that many | TestUnsetLimitsAreTheProtocols, TestTunnelProfileDefaultsAreTheSpecs |
+| L2TP-SPREAD-3, 4 | osvbng-vpp `bng_l2tp.h` (the affinity statement, `bucket_thread`), `bng_l2tp_input.c`: the hand-off before the lookup | measured (the note, "Measured in VPP"); a suite case is owed |
+| L2TP-SPREAD-5, 7, 8, 9 | osvbng-vpp patch 0021, `dpdk_device_spread_l2tp`: the flow director's rules and the VNI tables, an address a rule set or a jump; `bng_l2tp.c`, `card_address` | measured (the note); a suite case is owed |
+| L2TP-SPREAD-5, the port | `internal/kernelnet/tunnelport.go`, `RegisterL2TPPort`; `internal/dataplane/vpp/l2tp.go`, `cardsReadL2TP` | TestRegisterL2TPPortMakesAVxlanDeviceOnPort1701AndBringsItUp, TestRegisterL2TPPortKeepsADeviceAlreadyThere, TestRegisterL2TPPortSaysWhatRefused, TestTheCardsAreGivenL2tpsPortOnceWhereAPortIsAConnectX |
+| L2TP-SPREAD-6 | not built for an X710: one two tag layout a port is possible and patch 0021 asks for none | - |
+| L2TP-SPREAD-10 | unchanged: the ports are a tunnel's for its life | TestL2tpPeerPortChangesInPlace |
+
 ## The implementation issues
 
 Filed in order on 2026-12-03, each after the one before it. A row

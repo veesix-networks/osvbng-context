@@ -32,6 +32,8 @@ queue" is unhashed, on queue 0.
 | 0x8100, 0x8100 | One queue | One queue | Spread |
 | 0x88a8, 0x8100 | One queue | One queue | Spread |
 | PPPoE session, any tags | One queue | One queue | One queue |
+| The calls of one L2TP tunnel, untagged or one tag (ADR 0131) | One queue | One queue | Spread, by session id |
+| The calls of one L2TP tunnel, two tags (ADR 0131) | One queue | One queue | Spread, by session id |
 | Symmetric (a flow and its reverse on one queue) | No | No | No |
 | RETA size | 128 | None reported | The queue count |
 
@@ -49,11 +51,21 @@ queue" is unhashed, on queue 0.
   session frame arrives on queue 0 with one constant hash, under any
   tags (measured 2026-11-30, testpmd, as the other columns).
 
+The table above is the cards as VPP alone configures them. Since ADR
+0130 the user plane's rules spread PPPoE and what else a card reads
+no IP in by MAC address on a ConnectX and an X710, and since ADR 0131
+the calls of one L2TP tunnel by session id: on an X710 untagged and
+behind one tag, on a ConnectX behind any tags. An X520 has neither,
+and bng_l2tp hands a tunnel's calls to their workers from the one
+that receives it.
+
 ## Plugins
 
 No plugin depends on what a NIC hashes. bng_ipoe, bng_pppoe, bng_srg
 and bng_punt act on whichever worker a frame arrives on; bng_qos and
-cgnat hand a packet off to its owner worker. Every NIC above
+cgnat hand a packet off to its owner worker. bng_l2tp works a
+call's data on its bucket's worker and hands it there when it arrives
+elsewhere (ADR 0131). Every NIC above
 satisfies every plugin's affinity statement; what differs between
 NICs is the spread, never the behaviour.
 
