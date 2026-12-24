@@ -1,6 +1,6 @@
 # ADR 0131 - A session id says which worker a call is for, and a card reads it
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Deciders: Brandon
 
@@ -28,8 +28,6 @@ recipient's). research/l2tp-one-tunnel-every-worker.md has what each
 card can read of them and every measurement below.
 
 ## Decision
-
-Proposed by the session that measured it, for Brandon to rule on.
 
 1. **A session id we assign carries a bucket, 1 to 15, in its top
    four bits, and a tunnel id we assign has 0 there.** The twelve
@@ -93,7 +91,7 @@ Proposed by the session that measured it, for Brandon to rule on.
    tunnel port** before a ConnectX beside it is given 1701: its table is
    the whole card's, and its own rules would match nothing.
 
-Chosen in Brandon's place, each for him to overrule:
+Chosen in Brandon's place and accepted by him on 2026-12-24:
 
 10. Four bits. A tunnel holds 61,440 calls and a local address 4,095
    tunnels; `session-limit` and `tunnel-limit` above those are those.
