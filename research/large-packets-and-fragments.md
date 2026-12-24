@@ -27,11 +27,11 @@ counter to say so (osvbng #712), and the suites send small ones.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| BIG-1 | A packet that fits the port and what its access protocol leaves of it crosses with every octet as it was, at any size to 9000, in both directions | osvbng #910 | open | measured on a ConnectX-5, below; the other cards are not |
+| BIG-1 | A packet that fits the port and what its access protocol leaves of it crosses with every octet as it was, at any size to 9000, in both directions | osvbng #910 | open | measured on a ConnectX-5, an X520 and an X710, below; no virtual function or container port is |
 | BIG-2 | A PPPoE session whose MRU was raised by PPP-Max-Payload carries packets of that size both ways | rfc4638 sec 5 | open | measured; tests/08-pppoe-max-payload has a case for 3000 octets with osvbng #910's fix |
 | BIG-3 | A subscriber's own fragments pass as they came | rfc791 sec 3.2 | open | measured, below |
 | BIG-4 | The fragments of a tunnel's packet, which ends at the box, are put together whatever their order, and a packet with one missing goes nowhere | rfc791 sec 3.2, rfc2661 sec 8.1 | open | measured, below |
-| BIG-5 | An IPv4 packet too large for the way out without DF is fragmented; with DF, and any IPv6 one, it draws an ICMP error | rfc791 sec 3.2, rfc4443 sec 3.2 | open | PPPoE with DF: tests/08; the rest not read by a suite |
+| BIG-5 | An IPv4 packet too large for the way out without DF is fragmented; with DF, and any IPv6 one, it draws an ICMP error | rfc791 sec 3.2, rfc4443 sec 3.2 | open | PPPoE with DF: tests/08; IPv6 by hand, below; neither by a suite for L2TP |
 | BIG-6 | A VTEP does not fragment | rfc7348 sec 4.3 | open | - |
 
 ## Measured
@@ -55,6 +55,16 @@ each kind. 256 packets of each size, each compared octet by octet as it left.
   the MTU. It is allowed (rfc791 3.2 has no least number) and costs frames
   only on a path that carries jumbo packets and fragments them, so it stays.
 
+**IPv6,** IPoE, PPPoE and L2TP, both ways: whole at every size that fits.
+One that does not fit is answered with a Packet Too Big (rfc4443 3.2) that
+says the size that does, 1492 for a PPPoE session and 1462 for an L2TP one:
+100 of 100. The answer needs an IPv6 address on the port the packet came by.
+
+**An X520 and an X710,** the same 13 kinds of IPv4 traffic at the same sizes:
+all whole. Their fragments too. Three packets in some 100,000 were lost on the
+X710 in one run of four, and the card had counted three frames damaged on the
+way: the fibre, whose optic had been reseated that evening, and not the box.
+
 **Fragments,** a packet of 2000 octets in two, in order, reversed and the
 first half alone, up:
 
@@ -71,8 +81,8 @@ is set to (osvbng docs/hardware/virtual-functions.md).
 
 ## Not measured
 
-The X710 and the X520, their virtual functions, a container port, IPv6,
-CGNAT, VXLAN, and a rate with fragments or with large packets.
+Virtual functions, a container port, IPv6 in fragments, CGNAT, VXLAN, and a
+rate with fragments or with large packets.
 
 ## Options, and the choice
 
