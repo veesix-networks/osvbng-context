@@ -36,11 +36,11 @@ configured, and what can each card do with it?
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| STAG-1 | A frame whose outer tag has the type its circuit is configured with is that circuit's | TR-178 [R-37], the access node's end of it | open | - |
-| STAG-2 | What is sent to a subscriber has that type on its outer tag, whichever component wrote the frame | STAG-1, the other direction | open | - |
-| STAG-3 | A frame with an outer tag of a type no circuit of its port has is not taken for another type's circuit, and is counted | osvbng #911 | open | - |
-| STAG-4 | Two circuits that a port cannot tell apart, or a type a port cannot read beside another, are refused at the commit | ADR 0019, no silent partial configuration | open | - |
-| STAG-5 | On each card, what is spread by the card and what by software is measured with the new types as with the two | osvbng docs/hardware/spreading.md | open | - |
+| STAG-1 | A frame whose outer tag has the type its circuit is configured with is that circuit's | TR-178 [R-37], the access node's end of it | done | tests/84-outer-tag-types "Every Home Behind 0x9100 Comes Online" |
+| STAG-2 | What is sent to a subscriber has that type on its outer tag, whichever component wrote the frame | STAG-1, the other direction | done | tests/84-outer-tag-types "Every Home Behind 0x9100 Comes Online"; internal/dataplane/vpp TestInjectIsBehindTheCircuitsOuterTagType |
+| STAG-3 | A frame with an outer tag of a type no circuit of its port has is not taken for another type's circuit, and is counted | osvbng #911 | done | tests/84-outer-tag-types "A Frame With Another Outer Type Is Not A Home's" |
+| STAG-4 | Two circuits that a port cannot tell apart, or a type a port cannot read beside another, are refused at the commit | ADR 0019, no silent partial configuration | done | tests/84-outer-tag-types "A Commit With Two Types On One Port Is Refused"; internal/cp/access TestVerifiersRefuse |
+| STAG-5 | On each card, what is spread by the card and what by software is measured with the new types as with the two | osvbng docs/hardware/spreading.md | open | a ConnectX-5 on 2026-12-24: 48,000 frames in order behind each type; the Intel cards are not measured |
 
 ## What is there
 
