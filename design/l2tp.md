@@ -1863,9 +1863,12 @@ chose is fixed here as the channel's behaviour:
   Ns and the current Nr (L2TP-125).
 - A received message whose Ns is the one expected is delivered and
   Nr moves. A duplicate is discarded and acknowledged (L2TP-121). A
-  message ahead of the one expected is discarded and acknowledged
-  with the current Nr: there is no reorder queue, so there is
-  nothing of it to journal. A ZLB moves neither Ns nor Nr
+  message ahead of the one expected waits for its turn, up to the
+  window we advertise, and is acknowledged with the current Nr until
+  then (L2TP-SPREAD-11, ADR 0131 point 6: a tunnel's messages arrive on
+  several workers). What waits is not journaled: it is not
+  acknowledged, so the peer sends it to a new leader again. Past the
+  window it is discarded. A ZLB moves neither Ns nor Nr
   (L2TP-122, L2TP-194).
 - An acknowledgement rides on the next message queued for the peer,
   or is a ZLB sent 100 ms after the message it answers when nothing
@@ -3727,7 +3730,7 @@ on one standing lab.
 | L2TP-118 | `tunnel.go`: a StopCCN, sent or received, ends every session of the tunnel through the one teardown routine with no CDN per session (ADR 0076 point 11, ADR 0071 point 5) | `TestAStopCcnEndsEverySessionWithoutACdn`; tests/45-l2tp-lac "An LNS StopCCN Ends Every PPPoE Session With A PADT And A Stop Carrying The Cause" |
 | L2TP-119, L2TP-122, L2TP-123 | `channel.go`: Ns starts at 0 and runs modulo 65536 per tunnel, a ZLB takes no sequence number, Nr is the next Ns expected, and the Nr of a received ZLB flushes the transmit queue without moving our Nr | `TestNsStartsAtZeroAndWrapsAt65536`, `TestAZlbTakesNoSequenceNumber`, `TestNrIsTheNextExpectedAndAZlbsNrFlushesTheQueue` |
 | L2TP-120, L2TP-121, L2TP-194 | `channel.go`, duplicates: a received Ns within the last received and the preceding 32767 values is a duplicate, discarded and acknowledged, by a queued message or a ZLB that carries the current Ns and Nr; our unacknowledged message is retransmitted on its own timer with its original Ns | `TestTheDuplicateWindowIsThePreceding32767Values`, `TestADuplicateIsDiscardedAndAcknowledged`, `TestAZlbCarriesTheCurrentNsAndNr`; tests/45-l2tp-lac "Loss On The Control Channel Is Recovered And The Retry Counters Move" |
-| L2TP-124 | `channel.go`, out of order messages: delivery to `tunnel.go` and `call.go` is in order and once; an out of order message is discarded and acknowledged with the current Nr, and writes nothing to the record (ADR 0070 point 2) | `TestAnOutOfOrderMessageIsDiscardedAndAcknowledged`, `TestMessagesAreDeliveredInOrderAndOnce` |
+| L2TP-124 | `channel.go`, out of order messages: delivery to `tunnel.go` and `call.go` is in order and once; an out of order message is held for its turn (L2TP-SPREAD-11), or past the window discarded, and acknowledged with the current Nr, and writes nothing to the record (ADR 0070 point 2) | `TestAnOutOfOrderMessageIsDiscardedAndAcknowledged`, `TestMessagesAreDeliveredInOrderAndOnce` |
 | L2TP-125, L2TP-126 | `channel.go`, retransmission: the front of the transmit queue is held until an Nr covers it and is retransmitted with the same Ns and the current Nr, after `retransmission-interval` (1 s) doubling to `retransmission-cap` (16 s). `module.go` verifier `l2tp-tunnel-profile` refuses a cap below 8 | `TestARetransmissionKeepsItsNsAndCarriesTheCurrentNr`, `TestTheBackoffDoublesToTheCap`, `TestACapBelowEightSecondsIsRefused`; tests/45-l2tp-lac "Loss On The Control Channel Is Recovered And The Retry Counters Move" |
 | L2TP-127 | `channel.go` counts retransmissions sent against `max-retransmissions` or `max-retransmissions-not-established` (5 and 5) and gives up when the interval after the Nth expires (choice 1); `tunnel.go` then clears the tunnel and every session (ADR 0076 point 11) and `select.go` puts the peer in its dead time (ADR 0076 point 6) | `TestTheTunnelIsClearedWhenTheIntervalAfterTheNthRetransmissionExpires`, `TestTheTwoRetransmissionCountsAreReadFromTheProfile`; tests/45-l2tp-lac "A Dead LNS Is Marked Dead And The Next Of The Set Is Tried" |
 | L2TP-129, L2TP-130 | `channel.go`, the receive window: no more messages are outstanding than the peer's Receive Window Size, 4 when the peer sent none, and four can be sent before waiting; our own `receive-window` defaults to 4. A received value of 0 makes the SCCRQ or SCCRP invalid: a StopCCN, result 2 and error 3 (reading 22, row S13) | `TestThePeersReceiveWindowIsNeverExceeded`, `TestFourMessagesAreSentBeforeWaiting`, `TestTunnelProfileDefaultsAreTheSpecs`, `TestTunnelAuthenticationAsTheInitiator` (the case "S13 the Receive Window Size is 0") |
@@ -3913,6 +3916,21 @@ vbng #593's to write.
 | L2TP-V6-9 | `internal/cp/l2tp` `lns.go` `linkRA` | `TestTheLinksRaSetsMWithAnAddressSourceAndOAlways`; tests/46 "The Link's RA Sets M And O For A Session With An Address Pool" |
 | L2TP-V6-10, L2TP-V6-13 | `lns.go` `IPv6`: the source must be the peer's link-local, the binding is the session's, the reply is injected at the session entity to that source | `TestInBandDhcpv6IsServedOnTheSessionsBinding`, `TestADhcpv6SourceThatIsNotThePeersLinkLocalIsDropped`; tests/46 "dhcp6c Is Given An Address And A Delegated Prefix Inside The Session" |
 | L2TP-V6-11, L2TP-V6-12 | `lns.go` `IPv6`: no MAC is stamped, the evidence holds the DUID and the IAIDs; the engine compares nothing else | `TestAClientWithADuidThatHoldsNoLinkLayerAddressIsServed`, `TestANewDuidOnTheSessionTakesTheBindingOver`; tests/46 "The Binding Survives A CP Restart And A Renew Is Answered" |
+
+### One tunnel on every worker (the SPREAD group, osvbng #882, ADR 0131)
+
+The ledger is research/l2tp-one-tunnel-every-worker.md's.
+
+| Id | Where | Test |
+|---|---|---|
+| L2TP-SPREAD-1, 2 | `internal/cp/l2tp/call.go`, `idAllocator`: `newIDAllocator` for tunnel ids below 0x1000, `newSessionIDAllocator` for a bucket in the top four bits, the least used first | TestSessionIdsCarryABucketGivenEvenly, TestAllocatedIdsAreRandomNonZeroAndQuarantined |
+| L2TP-SPREAD-1, the limits | `internal/cp/l2tp/delivery.go`, `renderTunnelProfile`: a limit unset or above the ids there are is that many | TestUnsetLimitsAreTheProtocols, TestTunnelProfileDefaultsAreTheSpecs |
+| L2TP-SPREAD-3, 4 | osvbng-vpp `bng_l2tp.h` (the affinity statement, `slot_thread`), `bng_l2tp_spread.c`, `bng_l2tp_input.c` | tests/67-load-steady One Tunnel's Calls Reach Every Worker With The Box As LNS |
+| L2TP-SPREAD-5 to 9, the cards | osvbng-vpp patch 0021: `dpdk_l2tp_spread_tables` (ConnectX), `dpdk_l2tp_spread_raw` and `_raw_two_tags` (i40e), `dpdk_l2tp_spread_call` and `_offset` (82599) | tests/82-card-spread Frames Of Every Kind Arrive On Every Worker, the kinds L2TP to the box |
+| L2TP-SPREAD-5, no card | osvbng-vpp patch 0022, `ap_program`; `internal/dataplane/vpp/adopt.go`, `hostRxQueues` | TestAHostPortHasAReceiveQueueAWorker |
+| L2TP-SPREAD-5, the port 1701 | `internal/kernelnet/tunnelport.go`, `RegisterL2TPPort`; `tunneloffload.go`, `TunnelPortOffloadOff`; `internal/dataplane/vpp/l2tp.go`, `cardsReadL2TP` | TestRegisterL2TPPortMakesAVxlanDeviceOnPort1701AndBringsItUp, TestTunnelPortOffloadOffClearsThatFeatureAlone, TestTheCardsAreGivenL2tpsPortOnceWhereAPortIsAConnectX |
+| L2TP-SPREAD-10 | unchanged: the ports are a tunnel's for its life | TestL2tpPeerPortChangesInPlace |
+| L2TP-SPREAD-11 | `internal/cp/l2tp/channel.go`, `held` and `ready`; `tunnel.go`, `datagram` | TestAMessageAheadWaitsForItsTurn |
 
 ## The implementation issues
 
