@@ -2,7 +2,7 @@
 
 - Issue: osvbng #912
 - Phase 1 step or work package: none, release 1.2.0
-- Feeds ADRs: one to write once the two decisions below are made; amends none
+- Feeds ADRs: 0134
 
 ## Question
 
@@ -89,12 +89,11 @@ and `traffic-spread`, with `counters` containers like every other of ours, so
 that the metrics and the CLI have them with nothing added. A drop's reason is
 the UP's own word for it, as it is in the subscriber drops.
 
-**How it reaches the control plane.** Options: a show of the UP's own JSON,
-read when asked; or a typed report the UP sends at the cadence its counters
-have. Chosen: the report. ADR 0044 serves state from what the control plane
-holds, and a show has no schema, so no metrics and no on-change. It is some
-tens of entries for each port and none for a subscriber. The dataplane's own
-detail stays a show.
+**How it reaches the control plane.** Options: a show of the UP's own JSON; a
+typed report the UP sends at an interval; or a typed answer when the state is
+read. Chosen: the last (ADR 0134). A show has no schema, so no metrics, and a
+report would give two reads inside one of its intervals the same figures,
+where LOAD-10 is their difference.
 
 **Rates over an interval.** `osvbng show workers --interval 10s` reads twice
 and prints the difference; the figures stay counters in the model.
@@ -105,7 +104,7 @@ On a user plane with one worker at its limit: the statistics memory was listed
 and read during a rate trial, the worker taking 100 packets at a time. The entries above are from
 that reading; what the reads themselves cost is CAP-5's test to say.
 
-## Two decisions for the maintainer
+## Two decisions, made as recommended on 2026-12-24 (ADR 0134)
 
 1. **What the capture is.** Recommended: a command of the CLI, `osvbng
    support-capture -o <file>`, that reads what any client can: the state above
