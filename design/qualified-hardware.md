@@ -32,8 +32,7 @@ queue" is unhashed, on queue 0.
 | 0x8100, 0x8100 | One queue | One queue | Spread |
 | 0x88a8, 0x8100 | One queue | One queue | Spread |
 | PPPoE session, any tags | One queue | One queue | One queue |
-| The calls of one L2TP tunnel, untagged or one tag (ADR 0131) | One queue | One queue | Spread, by session id |
-| The calls of one L2TP tunnel, two tags (ADR 0131) | One queue | One queue | Spread, by session id |
+| The calls of one L2TP tunnel, any tags | One queue | One queue | One queue |
 | Symmetric (a flow and its reverse on one queue) | No | No | No |
 | RETA size | 128 | None reported | The queue count |
 
@@ -51,13 +50,20 @@ queue" is unhashed, on queue 0.
   session frame arrives on queue 0 with one constant hash, under any
   tags (measured 2026-11-30, testpmd, as the other columns).
 
-The table above is the cards as VPP alone configures them. Since ADR
-0130 the user plane's rules spread PPPoE and what else a card reads
-no IP in by MAC address on a ConnectX and an X710, and since ADR 0131
-the calls of one L2TP tunnel by session id: on an X710 untagged and
-behind one tag, on a ConnectX behind any tags. An X520 has neither,
-and bng_l2tp hands a tunnel's calls to their workers from the one
-that receives it.
+The table above is the cards as VPP alone configures them. What the user
+plane adds, and what is then the card's, the kernel's or a worker's to do,
+is docs/hardware/spreading.md of osvbng, kind by kind and card by card,
+with every cell measured or a dash:
+
+- ADR 0130: rules that spread what a card reads no IP in by MAC address,
+  on a ConnectX and an X710, and an 82599's double VLAN mode.
+- ADR 0119: a PPPoE session's frames to its owner, by the card's rule or
+  in software.
+- ADR 0131: the calls of one L2TP tunnel by session id. A ConnectX behind
+  any tags; an X710 untagged, behind one tag and behind the one two tag
+  layout its port asks for; an 82599 a rule a call, 2,047 over IPv4; an
+  af_packet port by the kernel. What none of them reads is spread at
+  receive by bng_l2tp.
 
 ## Plugins
 

@@ -143,9 +143,9 @@ out by bng-l2tp-spread. Every frame of every kind was worked.
 | None, with and without the Length | card | card | card | kernel |
 | One 0x8100 | card | card | card | kernel |
 | 0x8100, 0x8100 | card | card | card | kernel |
-| 0x88a8, 0x8100 | card | software | not run | kernel |
+| 0x88a8, 0x8100 | card | software; card where the port has no 0x8100, 0x8100 | software | kernel |
 | None or one, IPv6 | card | card | software | kernel |
-| Two, IPv6 | card | software | not run | kernel |
+| Two, IPv6 | card | software; card where every tunnel is IPv6 | software | kernel |
 
 - An X710 reads the one two tag layout its port's sub-interfaces ask
   for. An 82599 reads one offset, the first bng_l2tp met, and the three
@@ -170,6 +170,9 @@ same count, five seconds a trial.
 | Eight workers, software | 128 | 12 Mpps, 14.2 Gb/s | 13 Mpps lost 4.8 million of 52 |
 | The same behind 0x8100, 0x8100 | 128 | 12 Mpps | 13 Mpps lost 5.9 million of 65 |
 | Software, eight sessions active | 512 | 11 Mpps, 46.8 Gb/s | 12 Mpps lost 0.7 million of 60 |
+| LAC, 28,672 bridged subscribers, the card delivers | 128 | 20 Mpps | 22 Mpps lost 1.7 million of 110 |
+| The same | 512 | 21 Mpps, 89.4 Gb/s | not tried |
+| LAC, software | 128 | 10 Mpps | 12 Mpps lost 3.9 million of 48 |
 
 - **An earlier version of this table said 23 Mpps, 97.9 Gb/s, for 32,768
   sessions.** They were configured, and the generator's session ids, a
@@ -186,6 +189,17 @@ same count, five seconds a trial.
   silence. Where in the 5 ms they go is not taken apart.
 - The first design handed calls off in bng-l2tp-input, behind the IP
   path, and gave the arriving worker its own share: 5 Mpps.
+
+With the product itself, tests/67-load-steady on the same nodes, a
+thousand subscribers of BNG Blaster and the control plane's own ids, none
+of 6,000 flows losing a packet in each:
+
+- One tunnel as LNS, 5 Gb/s each way, and 15 into the box: each of eight
+  workers worked between 22.2 and 29.8 million of the tunnel's packets.
+- IPoE, PPPoE, a LAC's tunnel and an LNS's on one pair of ports, 15 Gb/s
+  each way: 4.5 to 7.4 million of the tunnels' packets a worker.
+- As a LAC the generator's downstream leaves its LNS as plain IP, so what
+  a LAC receives from a tunnel is TRex's rows above and not this suite's.
 
 ## How each card does it, and what it cannot
 
@@ -298,6 +312,7 @@ seconds, 594 messages early in one run and not one sent again.
 | L2TP-SPREAD-8 | No frame of another kind changes queue when the rules are added | measured above | open | measured above, 5,760 frames of 45 kinds on both cards; no suite case yet |
 | L2TP-SPREAD-9 | A rule a card refuses is said once and the port forwards as before | ADR 0130 point 1 | open | patch 0021 logs the first refusal and removes its rules; not exercised |
 | L2TP-SPREAD-10 | The ports stay as they were for the tunnel's life | rfc2661 sec 8.1 | done | unchanged: `TestL2tpPeerPortChangesInPlace` |
+| L2TP-SPREAD-11 | A control message that arrives ahead of its turn is held for it, up to the window we advertise, and not acknowledged while it waits | rfc2661 sec 5.8 | done | `TestAMessageAheadWaitsForItsTurn` |
 
 ## Options the spec leaves open, and the choice
 
