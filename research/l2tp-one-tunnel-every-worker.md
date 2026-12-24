@@ -169,7 +169,7 @@ same count, five seconds a trial.
 | Eight workers, the card delivers | 512 | 21 Mpps, 89.4 Gb/s | 22 Mpps lost 9.6 million of 110 |
 | Eight workers, software | 128 | 12 Mpps, 14.2 Gb/s | 13 Mpps lost 4.8 million of 52 |
 | The same behind 0x8100, 0x8100 | 128 | 12 Mpps | 13 Mpps lost 5.9 million of 65 |
-| Software, eight sessions active | 512 | 11 Mpps, 46.8 Gb/s | 12 Mpps lost 0.7 million of 60 |
+| Eight workers, software | 512 | 11 Mpps, 46.8 Gb/s | 12 Mpps lost 4.1 million of 60 |
 | LAC, 28,672 bridged subscribers, the card delivers | 128 | 20 Mpps | 22 Mpps lost 1.7 million of 110 |
 | The same | 512 | 21 Mpps, 89.4 Gb/s | not tried |
 | LAC, software | 128 | 10 Mpps | 12 Mpps lost 3.9 million of 48 |
@@ -181,9 +181,10 @@ same count, five seconds a trial.
 - Held: 12 Mpps in software for 30 seconds, 360 million frames, and 8
   Mpps for 35 seconds while the node left the port, 280 million, none
   lost.
-- One call at 6 Mpps beside 4 Mpps of the others, in software: 9.6
-  million frames lost, every one on that call's worker. The six other
-  workers each worked 3,428,571 or 3,428,572, their share exactly.
+- One call at 6 Mpps beside 4 Mpps over the 32,767 others, in software:
+  16.9 million frames lost, all on that call's worker. The six others
+  worked 3.37 to 3.38 or 3.56 million, 18 or 19 of the 128 slots in use,
+  which is their share.
 - A tunnel that first arrives at 10 Mpps loses 49,357 frames, 5 ms,
   while the node comes on, and none when it returns after 34 seconds of
   silence. Where in the 5 ms they go is not taken apart.
@@ -304,12 +305,12 @@ seconds, 594 messages early in one run and not one sent again.
 | --- | --- | --- | --- | --- |
 | L2TP-SPREAD-1 | A session id we assign has a bucket, 1 to 15, in its top four bits, and a tunnel id we assign has zero there | this note, "What the header gives us" | done | `TestSessionIdsCarryABucketGivenEvenly`, `TestAllocatedIdsAreRandomNonZeroAndQuarantined` |
 | L2TP-SPREAD-2 | Buckets are given to a tunnel's calls evenly | Brandon, 2026-12-24 | done | `TestSessionIdsCarryABucketGivenEvenly` |
-| L2TP-SPREAD-3 | A bucket means the same on every member of a resilience group, and each user plane maps it to a worker of its own | CLAUDE.md rule 5 | open | the bucket is in the id and bng_l2tp maps it per user plane; a switchover between members of different worker counts is not yet a case |
-| L2TP-SPREAD-4 | A call's data is worked on its bucket's worker, and a packet that arrives elsewhere is handed to it before any lookup | ADR 0079 point 6, ADR 0119 | open | measured in VPP above on a ConnectX-5 without its port registered and on an 82599; no suite case yet |
-| L2TP-SPREAD-5 | A ConnectX and an X710 deliver a call's packets to its bucket's queue, with or without L, S and O, IPv4 and IPv6, untagged and behind one tag | measured above | open | measured above, testpmd and VPP, both cards; `TestRegisterL2TPPortMakesAVxlanDeviceOnPort1701AndBringsItUp` and `TestTheCardsAreGivenL2tpsPortOnceWhereAPortIsAConnectX` for the port; no suite case yet |
-| L2TP-SPREAD-6 | Behind two tags a ConnectX does the same for both TPIDs and families, and an X710 for one layout a port | measured above | open | measured with testpmd; patch 0021 makes no two tag rules for an X710 yet |
+| L2TP-SPREAD-3 | A bucket means the same on every member of a resilience group, and each user plane maps it to a worker of its own | CLAUDE.md rule 5 | done | tests/67-load-steady One Tunnel's Calls Reach Every Worker With The Box As LNS on eight workers and tests/82-card-spread on six, one id scheme; tests/48-l2tp-switchover moves the calls between members |
+| L2TP-SPREAD-4 | A call's data is worked on its bucket's worker, and a packet that arrives elsewhere is handed to it before any lookup | ADR 0079 point 6, ADR 0119 | done | tests/67-load-steady One Tunnel's Calls Reach Every Worker With The Box As LNS, Every Protocol Holds The Mix At Once On The Same Ports |
+| L2TP-SPREAD-5 | A ConnectX and an X710 deliver a call's packets to its bucket's queue, with or without L, S and O, IPv4 and IPv6, untagged and behind one tag | measured above | done | tests/82-card-spread Frames Of Every Kind Arrive On Every Worker, the kinds L2TP to the box, on a ConnectX-5 and an X710; `TestRegisterL2TPPortMakesAVxlanDeviceOnPort1701AndBringsItUp`, `TestTheCardsAreGivenL2tpsPortOnceWhereAPortIsAConnectX` |
+| L2TP-SPREAD-6 | Behind two tags a ConnectX does the same for both TPIDs and families, and an X710 for one layout a port | measured above | done | the same case, the kinds behind two tags; an X710's 0x88a8 and IPv6 layouts by hand |
 | L2TP-SPREAD-7 | The rules match only what is addressed to a local tunnel address on port 1701, so a subscriber's own UDP flow to port 1701 keeps its hash and its order | this note, "Interference" | open | measured on the X710 with testpmd: the same frames to another address kept the card's hash; no suite case yet |
-| L2TP-SPREAD-8 | No frame of another kind changes queue when the rules are added | measured above | open | measured above, 5,760 frames of 45 kinds on both cards; no suite case yet |
+| L2TP-SPREAD-8 | No frame of another kind changes queue when the rules are added | measured above | done | tests/82-card-spread, the 45 other kinds spread as before with the rules in; tests/67-load-steady Every Protocol Holds The Mix At Once On The Same Ports |
 | L2TP-SPREAD-9 | A rule a card refuses is said once and the port forwards as before | ADR 0130 point 1 | open | patch 0021 logs the first refusal and removes its rules; not exercised |
 | L2TP-SPREAD-10 | The ports stay as they were for the tunnel's life | rfc2661 sec 8.1 | done | unchanged: `TestL2tpPeerPortChangesInPlace` |
 | L2TP-SPREAD-11 | A control message that arrives ahead of its turn is held for it, up to the window we advertise, and not acknowledged while it waits | rfc2661 sec 5.8 | done | `TestAMessageAheadWaitsForItsTurn` |
@@ -367,8 +368,9 @@ v0 had no L2TP dataplane of its own and nothing to port.
 
 ## Exit
 
-- osvbng-vpp: patch 0021 and bng_l2tp's hand-off, measured as above.
-- osvbng: `internal/cp/l2tp` id tests, the port's two tests.
-- Owed, and what the open rows wait for: tests/82-card-spread with
-  the 16 kinds against a box that has an L2TP circuit, and a load
-  profile with one tunnel in tests/66.
+- osvbng-vpp: patches 0021 and 0022 and bng-l2tp-spread, measured as
+  above.
+- osvbng: tests/67-load-steady, tests/82-card-spread on the three cards,
+  tests/45 to 48, and the unit tests the ledger names.
+- Open: a refused rule (L2TP-SPREAD-9) was not provoked, and a flow of a
+  subscriber's own to port 1701 (L2TP-SPREAD-7) is no suite's case.
