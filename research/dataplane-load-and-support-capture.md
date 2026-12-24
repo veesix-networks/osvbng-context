@@ -30,21 +30,21 @@ someone who can help?
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| LOAD-1 | Each worker: its CPU, how many packets it takes at once, how often it polls | osvbng #912 | open | - |
-| LOAD-2 | Each port: driver, firmware, its receive queues, the worker of each and what each received | osvbng #912 | open | - |
-| LOAD-3 | Each kind of traffic on a port: whether the card, the kernel, software or nothing shares it out | osvbng #912 | open | - |
-| LOAD-4 | What a software hand-off passed on, and dropped because a worker's queue was full | osvbng #912 | open | - |
-| LOAD-5 | A card's rules asked for, given and refused | osvbng #912 | open | - |
-| LOAD-6 | Every drop by its reason, and by port where the port has one | osvbng #912 | open | the `errors` show has the reasons, for the whole user plane |
-| LOAD-7 | Whether the dataplane's main thread answers, and its longest stall | osvbng #912 | open | - |
-| LOAD-8 | Reading any of it stops no worker and adds nothing to a packet's path | osvbng #912, CLAUDE.md rule 4 | open | - |
-| LOAD-9 | No name is VPP's, and no value outlives or leaves its user plane as an identity | CLAUDE.md rules 5 and 9 | open | - |
-| LOAD-10 | The difference over an interval the operator names, for each worker and queue | osvbng #912 | open | - |
-| CAP-1 | One command writes one file: LOAD's state several times, versions, configuration, logs, the host, and the dataplane's own detail | osvbng #912 | open | - |
-| CAP-2 | No secret is in it, by the schema and not by a list of names | osvbng #912 | open | - |
-| CAP-3 | It says what it holds, and sends nothing | osvbng #912 | open | - |
-| CAP-4 | No subscriber's identity is in it unless asked | osvbng #912 | open | - |
-| CAP-5 | Taken under load it loses no packet | osvbng #912 | open | - |
+| UPL-1 | Each worker: its CPU, how many packets it takes at once, how often it polls | osvbng #912 | open | - |
+| UPL-2 | Each port: driver, firmware, its receive queues, the worker of each and what each received | osvbng #912 | open | - |
+| UPL-3 | Each kind of traffic on a port: whether the card, the kernel, software or nothing shares it out | osvbng #912 | open | - |
+| UPL-4 | What a software hand-off passed on, and dropped because a worker's queue was full | osvbng #912 | open | - |
+| UPL-5 | A card's rules asked for, given and refused | osvbng #912 | open | - |
+| UPL-6 | Every drop by its reason, and by port where the port has one | osvbng #912 | open | the `errors` show has the reasons, for the whole user plane |
+| UPL-7 | Whether the dataplane's main thread answers, and its longest stall | osvbng #912 | open | - |
+| UPL-8 | Reading any of it stops no worker and adds nothing to a packet's path | osvbng #912, CLAUDE.md rule 4 | open | - |
+| UPL-9 | No name is VPP's, and no value outlives or leaves its user plane as an identity | CLAUDE.md rules 5 and 9 | open | - |
+| UPL-10 | The difference over an interval the operator names, for each worker and queue | osvbng #912 | open | - |
+| SUP-1 | One command writes one file: UPL's state several times, versions, configuration, logs, the host, and the dataplane's own detail | osvbng #912 | open | - |
+| SUP-2 | No secret is in it, by the schema and not by a list of names | osvbng #912 | open | - |
+| SUP-3 | It says what it holds, and sends nothing | osvbng #912 | open | - |
+| SUP-4 | No subscriber's identity is in it unless asked | osvbng #912 | open | - |
+| SUP-5 | Taken under load it loses no packet | osvbng #912 | open | - |
 
 ## Where each figure is
 
@@ -93,7 +93,7 @@ the UP's own word for it, as it is in the subscriber drops.
 typed report the UP sends at an interval; or a typed answer when the state is
 read. Chosen: the last (ADR 0134). A show has no schema, so no metrics, and a
 report would give two reads inside one of its intervals the same figures,
-where LOAD-10 is their difference.
+where UPL-10 is their difference.
 
 **Rates over an interval.** `osvbng show workers --interval 10s` reads twice
 and prints the difference; the figures stay counters in the model.
@@ -102,7 +102,7 @@ and prints the difference; the figures stay counters in the model.
 
 On a user plane with one worker at its limit: the statistics memory was listed
 and read during a rate trial, the worker taking 100 packets at a time. The entries above are from
-that reading; what the reads themselves cost is CAP-5's test to say.
+that reading; what the reads themselves cost is SUP-5's test to say.
 
 ## Two decisions, made as recommended on 2026-12-24 (ADR 0134)
 
