@@ -194,6 +194,7 @@ and the TR-459 references are the contract's own.
 | SB-13 | A session is applied on every member of its group and forwards only on the active one | rule 10, ADR 0021 | open | - |
 | SB-14 | ApplyEntity is safe for different sessions applied at once | ADR 0101 point 5 | open | - |
 | SB-15 | An agent restart does not disturb forwarding: the driver adopts what the dataplane holds | ADR 0022 | open | - |
+| SB-16 | No read stops forwarding: counters, shows and adoption are read beside the packet path, never by holding it | osvbng CLAUDE.md rule 16 | open | - |
 
 ## Options the design leaves open, and the choice proposed
 
