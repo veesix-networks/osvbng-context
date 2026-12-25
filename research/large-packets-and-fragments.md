@@ -88,6 +88,23 @@ functions, eight a port:
   translated, in either order, and both of each packet from one outside
   address. The first alone passes too.
 - The virtual functions carry every size and every order their port does.
+- An X710's virtual functions the same, but for circuits behind two tags,
+  which they take none of. One run of theirs lost between 1 and 13 of 256
+  packets at nearly every size and of every kind, the largest the most. The
+  same run again lost none, nor did ten more starts with 4.5 million packets
+  of 9000 octets. What was different is not known: the port's own count of
+  damaged frames was not kept then. The tool keeps it now.
+
+**What it costs,** on the ConnectX-5. With one worker 9000 octet packets are
+lost from 0.07 million a second, by the card: `rx_discards_phy` was the whole
+of the loss, 100,738 of 100,738, and nothing in the dataplane counted one.
+One receive queue does not take a burst of them at the port's rate. Two queues
+lost 52 of 750,000 and eight none at 1.39 million, the port's rate. osvbng's
+state has the count since (`port-buffer-drops`). Packets of 2000 octets in two
+fragments: 4 million frames a second by one worker and 11 by eight; through
+CGNAT 1.3 and 2; a tunnel's own, put together at the box, 2.7 and 2.4. Past
+that VPP holds as many unfinished packets as it may, 1024 a worker, and drops
+the rest by a counter that says so.
 
 **Container ports.** The answer to a packet too large found a stop that had
 nothing to do with it. The core then sent what fits, 1492 octets to a PPPoE
