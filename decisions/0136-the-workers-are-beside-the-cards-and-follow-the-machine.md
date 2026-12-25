@@ -37,8 +37,12 @@ count eg on a hardware upgrade or kvm or resource bump."
 3. Each port has a receive queue for each worker of its own socket and none for
    the others. What a card does not spread is handed to the same workers.
 4. `workers` is what is wanted. Where the machine has fewer CPUs beside its
-   cards the user plane runs with those, and `host-findings` has
-   `fewer-workers-than-configured`. It never refuses to start for it.
+   cards, or fewer hugepages than the workers' packet buffers take, the user
+   plane runs with as many as it can, and `host-findings` has
+   `fewer-workers-than-configured`. It does not refuse to start for it. A
+   second socket needs a buffer pool of its own, so the hugepages count as much
+   as the CPUs. A `packet-buffers` the operator set is refused when it does not
+   fit, as before.
 5. `workers` may be `AUTO`: one worker a core of those sockets, with a CPU left
    for the agent. Unset stays 0, the main thread forwarding: a lab or a guest
    that asked for nothing must not have every CPU polled.
@@ -69,7 +73,7 @@ count eg on a hardware upgrade or kvm or resource bump."
 | --- | --- | --- | --- |
 | PLACE-1 | Workers only on the cards' sockets while those have CPUs | open | osvbng `TestWorkersArePlacedBesideTheCards`, tests/82-card-spread |
 | PLACE-2 | Cards in two sockets share the workers | open | the same |
-| PLACE-3 | Fewer CPUs than workers starts and is said | open | the same, `TestLaunchRunsWithTheCPUsThereAre` |
+| PLACE-3 | Fewer CPUs or hugepages than workers need starts and is said | open | the same, `TestLaunchRunsWithTheCPUsThereAre`, `TestWorkersStopAtTheMemory` |
 | PLACE-4 | AUTO follows the CPUs given | open | the same |
 | PLACE-5 | A machine that names no socket is placed as before | open | the same |
 | PLACE-6 | A port's queues are its own socket's workers' | open | `TestStartupConfKeepsAPortToItsSocket`, tests/82-card-spread |
