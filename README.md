@@ -173,6 +173,7 @@ row here in the same change.
 | [0135](decisions/0135-no-read-ever-stops-the-dataplane.md) | Accepted: no read holds a worker, for any purpose; the counters of an LNS did, and lost 872,009 packets in ten seconds at 8 million a second; three checks hold it |
 | [0136](decisions/0136-the-workers-are-beside-the-cards-and-follow-the-machine.md) | Accepted: the user plane puts its workers on its cards' sockets and a port's queues on its own socket's workers, decided at each start; fewer CPUs than asked runs and says so; `workers` may be AUTO |
 | [0137](decisions/0137-the-installer-has-the-workers-counted.md) | Accepted: `osvbng install` has a user plane count its own workers where the configuration gives none; what is configured wins, 0 included |
+| [0138](decisions/0138-a-nat-pools-memory-is-taken-whole-when-it-is-made.md) | Accepted: all the memory a NAT pool's `max-sessions` can need is taken when the pool is made, off VPP's heap, or the pool is refused; 262,144 mappings a user plane |
 
 ## Design
 
