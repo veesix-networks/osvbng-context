@@ -27,12 +27,12 @@ counter to say so (osvbng #712), and the suites send small ones.
 
 | Id | Requirement | Source | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| BIG-1 | A packet that fits the port and what its access protocol leaves of it crosses with every octet as it was, at any size to 9000, in both directions | osvbng #910 | open | measured on a ConnectX-5, an X520 and an X710, below; no virtual function or container port is |
+| BIG-1 | A packet that fits the port and what its access protocol leaves of it crosses with every octet as it was, at any size to 9000, in both directions | osvbng #910 | open | measured on a ConnectX-5, an X520, an X710 and virtual functions, below; on container ports by tests/01, 08 and 51 |
 | BIG-2 | A PPPoE session whose MRU was raised by PPP-Max-Payload carries packets of that size both ways | rfc4638 sec 5 | open | measured; tests/08-pppoe-max-payload has a case for 3000 octets with osvbng #910's fix |
 | BIG-3 | A subscriber's own fragments pass as they came | rfc791 sec 3.2 | open | measured, below |
 | BIG-4 | The fragments of a tunnel's packet, which ends at the box, are put together whatever their order, and a packet with one missing goes nowhere | rfc791 sec 3.2, rfc2661 sec 8.1 | open | measured, below |
-| BIG-5 | An IPv4 packet too large for the way out without DF is fragmented; with DF, and any IPv6 one, it draws an ICMP error | rfc791 sec 3.2, rfc4443 sec 3.2 | open | PPPoE with DF: tests/08; IPv6 by hand, below; neither by a suite for L2TP |
-| BIG-6 | A VTEP does not fragment | rfc7348 sec 4.3 | open | - |
+| BIG-5 | An IPv4 packet too large for the way out without DF is fragmented; with DF, and any IPv6 one, it draws an ICMP error | rfc791 sec 3.2, rfc4443 sec 3.2 | open | tests/10-pppoe-switchover and tests/48-l2tp-switchover: the core learns the size, IPv4 with DF and IPv6 |
+| BIG-6 | A VTEP does not fragment, so what a circuit takes has to fit the underlay with the outer headers | rfc7348 sec 4.3 | open | tests/51-vxlan-access carries 1500 octets of IPoE and 1492 of PPPoE over an underlay of 9000 |
 
 ## Measured
 
@@ -79,10 +79,29 @@ first half alone, up:
 A virtual function hears nothing when its largest frame is over what its port
 is set to (osvbng docs/hardware/virtual-functions.md).
 
+**On 2026-12-25,** on the ConnectX-5 and the X520, and on the X520's virtual
+functions, eight a port:
+
+- IPv6 in fragments (rfc8200 4.5), IPoE and PPPoE: both halves pass in either
+  order, and the first alone, 1024 of 1024, unchanged.
+- CGNAT: whole at every size to 9000 (the X520 and its functions). Fragments: both halves leave,
+  translated, in either order, and both of each packet from one outside
+  address. The first alone passes too.
+- The virtual functions carry every size and every order their port does.
+
+**Container ports.** The answer to a packet too large found a stop that had
+nothing to do with it. The core then sent what fits, 1492 octets to a PPPoE
+session behind two tags, a frame of 1522 octets, and the bridge of the access
+network took 1500. A veth refuses a frame longer than its far end takes. The
+kernel puts a refused frame back at the head of an af_packet ring and offers
+it again at every send (net/packet/af_packet.c, tpacket_snd: ENOBUFS), so that
+one frame stopped the port for good. PACKET_LOSS covers malformed frames
+only. osvbng-vpp #85 gives such a frame up: it is lost and counted, and the
+port goes on.
+
 ## Not measured
 
-Virtual functions, a container port, IPv6 in fragments, CGNAT, VXLAN, and a
-rate with fragments or with large packets.
+An aggregate with large packets, and virtual functions of a ConnectX.
 
 ## Options, and the choice
 
