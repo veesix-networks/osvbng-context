@@ -223,7 +223,7 @@ holds the ledger (ULS-1 to ULS-10) and the VPP grammar.
 | ULS-6 | names in the YANG and the contract | review (up-contract.md rule 8) |
 | ULS-7 | a count, no core list | review (rule 5) |
 | ULS-8 | vpp.ApplyEntity with launch off, the mock | TestLaunchEntityRefusedWithoutLaunch, TestMockRefusesLaunchSettings; the compose rig |
-| ULS-9 | vpp.checkLaunch | TestLaunchEntityRefusedBeyondTheCPUs |
+| ULS-9 | vpp.launchConfig.place | TestLaunchRunsWithTheCPUsThereAre |
 | ULS-10 | - | deferred, todo item 6 |
 
 ## Observability

@@ -171,6 +171,7 @@ row here in the same change.
 | [0133](decisions/0133-a-port-has-one-s-tag-type-beside-0x8100-and-its-circuits-say-which.md) | Accepted: a port has one S-tag type beside 0x8100, 0x88a8 unless its circuits say 0x9100 or 0x9200, and VPP's dot1ad flag means it (osvbng #911) |
 | [0134](decisions/0134-a-user-planes-load-is-asked-for-when-read-and-the-cli-writes-the-support-capture.md) | Accepted: a user plane's workers, queues and drops are typed state the control plane asks for when it is read; the support capture is a command of the CLI that writes a file and holds counts of subscribers |
 | [0135](decisions/0135-no-read-ever-stops-the-dataplane.md) | Accepted: no read holds a worker, for any purpose; the counters of an LNS did, and lost 872,009 packets in ten seconds at 8 million a second; three checks hold it |
+| [0136](decisions/0136-the-workers-are-beside-the-cards-and-follow-the-machine.md) | Accepted: the user plane puts its workers on its cards' sockets and a port's queues on its own socket's workers, decided at each start; fewer CPUs than asked runs and says so; `workers` may be AUTO |
 
 ## Design
 
