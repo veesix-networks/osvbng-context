@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-25
 - Deciders: Brandon
-- Amends: ADR 0048 point 5 (a user plane refuses more workers than it has
+- Amends: ADR 0048 point 6 (a user plane refuses more workers than it has
   CPUs for), ADR 0050 point 8 (the workers are the first CPUs of the set)
 
 ## Context
