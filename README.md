@@ -170,6 +170,7 @@ row here in the same change.
 | [0132](decisions/0132-a-card-that-spreads-the-traffic-is-supported-at-its-speed-another-at-10g.md) | A card that spreads the traffic in hardware is supported at its speed, another at 10G and the software rate (osvbng #882, #908): what the docs say of a card, the E810 as the next to qualify, and one worker's hand-off kept as the one software path |
 | [0133](decisions/0133-a-port-has-one-s-tag-type-beside-0x8100-and-its-circuits-say-which.md) | Accepted: a port has one S-tag type beside 0x8100, 0x88a8 unless its circuits say 0x9100 or 0x9200, and VPP's dot1ad flag means it (osvbng #911) |
 | [0134](decisions/0134-a-user-planes-load-is-asked-for-when-read-and-the-cli-writes-the-support-capture.md) | Accepted: a user plane's workers, queues and drops are typed state the control plane asks for when it is read; the support capture is a command of the CLI that writes a file and holds counts of subscribers |
+| [0135](decisions/0135-no-read-ever-stops-the-dataplane.md) | Accepted: no read holds a worker, for any purpose; the counters of an LNS did, and lost 872,009 packets in ten seconds at 8 million a second; three checks hold it |
 
 ## Design
 
