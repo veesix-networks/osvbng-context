@@ -118,7 +118,8 @@ port goes on.
 
 ## Not measured
 
-An aggregate with large packets, and virtual functions of a ConnectX.
+Virtual functions of a ConnectX. An aggregate of two X520 ports carries 9000
+octets out and back (osvbng tests/62-hw-lag).
 
 ## Options, and the choice
 
