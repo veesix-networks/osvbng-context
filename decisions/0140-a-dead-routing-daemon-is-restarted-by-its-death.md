@@ -29,7 +29,10 @@ next one refused is a process that has exited.
    own in place of FRR's, and would test the daemons for an answer more often.
 3. What still holds a restart back is what protects a box from a loop that
    already fails: FRR's retry interval for a daemon that dies again (60 s,
-   doubled up to 600 s). It never delays a first restart.
+   doubled up to 600 s). It must not delay a first restart, and it did: the
+   start of all the daemons is the same job as the restart that follows a dead
+   zebra, and was timed as one. A zebra killed 55 s after the start waited 9.9 s
+   (tests/69-l3vpn-l2tp, 2026-12-26). The patch leaves the start untimed.
 4. `frr-restart` decides from the process, and not from its pid alone, whether
    the bgpd it replaces still runs. The kernel closes a dying process's files
    before the process is gone, and the restart now comes that early: a killed
