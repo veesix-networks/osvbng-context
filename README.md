@@ -175,6 +175,7 @@ row here in the same change.
 | [0137](decisions/0137-the-installer-has-the-workers-counted.md) | Accepted: `osvbng install` has a user plane count its own workers where the configuration gives none; what is configured wins, 0 included |
 | [0138](decisions/0138-a-nat-pools-memory-is-taken-whole-when-it-is-made.md) | Accepted: all the memory a NAT pool's `max-sessions` can need is taken when the pool is made, off VPP's heap, or the pool is refused; 262,144 mappings a user plane |
 | [0139](decisions/0139-a-nat-pool-sizes-itself-and-is-never-refused-for-memory.md) | Accepted: a NAT pool with no `max-sessions` sizes itself, one too large for the memory holds what fits and says so, no pool takes no memory, and a prefix that joins clears nothing |
+| [0140](decisions/0140-a-dead-routing-daemon-is-restarted-by-its-death.md) | Accepted: watchfrr restarts a daemon when it sees it dead and not at its next poll, up to five seconds later (osvbng #820): osvbng-frr's first patch, no option and no constant added; a daemon that keeps dying is still held back by FRR's retry interval; amends 0117 point 2 and 0038 point 11 |
 
 ## Design
 
