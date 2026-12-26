@@ -485,6 +485,22 @@ What the generator set, measured before the rates were chosen:
 - What its receive threads are too late for is not a port's discard.
   BNG Blaster 1.3.0 counts it (`rx-hw-missed` in its report) and the
   suite fails a run that has any, naming the generator.
+- Its threads poll on CPUs the node isolates at boot, and so do the
+  box's workers, and other processes ran on both (osvbng #891,
+  2026-12-26). `isolcpus` keeps a process off a CPU by its first
+  affinity alone; a unit given a cpuset may use every CPU in it, and
+  `node.sh restore` had given every unit all of them after each run.
+  Read from the kernel's scheduler trace: containerd on the first
+  worker's CPU for up to 2.3 ms at a time; a receive thread of the
+  generator without its CPU for 12.5 ms and 14,916 frames missed, in
+  a case that failed; a kernel work item that an iptables call left
+  on a send thread's CPU, 31 ms. So `node.sh cpus-away` moves
+  everything without CPUs of its own off the polling ones on both
+  nodes before a run, and `restore` leaves the CPUs isolated at boot
+  out of what it gives back.
+- Nothing is asked of the box's VPP while a case runs: `show
+  event-logger` in the middle of one discarded 133 to 725 frames at
+  the generator, by the first of these causes.
 
 What the suite found on its first day: osvbng #715, a peer's ZLB
 padded by the card dropped as malformed, each LAC tunnel standing
