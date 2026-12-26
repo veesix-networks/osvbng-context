@@ -370,7 +370,15 @@ generations live.
   and an expiry in memory, the highest term in a JSON file written
   with a rename and an fsync before the answer that raised it), its
   start instant for the restart silence, its own LeaseDuration as the
-  ceiling a request may ask. A test replaces its clock.
+  ceiling a request may ask. A test replaces its clock. A vote whose
+  context has ended grants nothing, read under the voter's lock
+  (osvbng #782): a round ends at its majority or its wait and cancels
+  the votes still on their way before the candidate releases, so a
+  vote that reaches the voter after that release is refused there,
+  and one that reached it before is what the release gives back.
+  Without it a late first-round vote was granted after the release
+  of a short second round and held the voter for a whole lease with
+  no candidate behind it.
 - `internal/cp/replica/pair.go`: the `Pair` candidate over three
   `VoteClient`s (the local voter called in process, the two others by
   gRPC with a deadline of RetryPeriod), `Acquire`, `Renew`, `Release`,
@@ -401,7 +409,7 @@ generations live.
 | CPP-4 | `pair.go` round timing, `NewPair` bounds | built: `TestVoterGrantsOneHolderAtATime`, `TestPairOptionsBounds`, `TestLeaseWithFileStoreIsRefused` |
 | CPP-5 | `voter.go` restart silence | built: `TestVoterIsSilentAfterStart`, `TestVoterSilenceOutlastsAnEarlierLongerLease`, `TestWitnessServesVotesOnly` |
 | CPP-6 | `voter.go` terms file, `pair.go` second round and Renew | built: `TestAcquisitionTermExceedsEveryEarlier`, `TestVoterTermSurvivesRestart`, `TestPairLosesOnALaterTerm` |
-| CPP-7 | `pair.go` release | built: `TestSplitVoteReleasesAndRetries`, `TestShortSecondRoundReleases`, `TestCancelledAcquireReleases` |
+| CPP-7 | `pair.go` release | built: `TestSplitVoteReleasesAndRetries`, `TestShortSecondRoundReleases`, `TestCancelledAcquireReleases`, `TestAVoteThatArrivesAfterItsRoundGrantsNothing` |
 | CPP-8 | `pair.go` Release | built: `TestPairReleaseFreesEveryVoter`, `TestPairTakeoverLoadsTheShippedGeneration`; tests/50 "A Graceful Stop Hands Over At Once" |
 | CPP-9 | main's witness branch, `RunWitness` | built: `TestWitnessServesVotesOnly`, `TestRunWitness`; tests/50 "The Witness Serves Its Vote And Nothing Else" |
 | CPP-10 | `persist_journal.go` | built: `TestJournalStoreKeepsTheRetention`, `TestJournalStoreShipsToTheFollower`, `TestPairTakeoverLoadsTheShippedGeneration`; tests/50 "No Session Flapped Across The Takeover" |
