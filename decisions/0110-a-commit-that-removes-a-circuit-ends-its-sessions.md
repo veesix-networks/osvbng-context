@@ -77,3 +77,19 @@ the routine the circuit's `clear-sessions` action uses.**
   out, and a session with no lease never ended.
 - **End them in each frontend:** four copies of one rule, and the
   core already holds every session's circuit.
+
+## Amendment (2026-12-26, osvbng #808): the commit must be acknowledged
+
+Deleting a circuit is classed `entity-disruptive`, naming the circuit,
+as a change to its handover and the deletion of an address pool are. A
+commit that removes one is refused until the class is acknowledged.
+This was left out on 2026-12-14 because it changes what an operator
+types; Brandon put it in 1.2.0 on 2026-12-26.
+
+- The class is the change's, not the moment's: a circuit with no
+  session on it asks for the acknowledgement as well, since no
+  commit's validity depends on runtime state (the first alternative
+  above).
+- Only the deletion of the circuit's own entry is classed here. Adding
+  a circuit stays hitless.
+- A script that deletes circuits acknowledges the class from 1.2.0 on.
