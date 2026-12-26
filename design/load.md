@@ -167,6 +167,13 @@ either exceeds a slack of 2,000 frames is not valid. A trial the
 generator could not offer at its rate is flagged, and a search whose
 answer was bounded that way says "at least".
 
+The generator's own count of a trial is of its ports, so it holds
+frames that are no stream's: what the box took for itself reads as
+lost and what the box sent of its own hides a loss. The search takes
+both out (osvbng #832), from the box's node counters read before and
+after each trial out of its statistics memory, which costs the
+workers nothing. A trial is judged by what its streams lost.
+
 **What read as the generator's limit and was the box's**
 (corrected 2026-12-16). Past about 12.2 million packets a second
 each way a timed trial took longer than its time, a minute at 45
@@ -273,9 +280,9 @@ losing, with nothing holding the tester back, so:
   at half of what the same run's search held within half a percent
   (`${soak-share}`), its bar is no frame lost, and a host with more
   room soaks at more with nothing edited. The search's zero loss
-  answer is not used: its trials fail on a single control frame the
-  box rightly consumed (#832), which put it at 17.9 Gb/s in one run
-  and 41 in another on the same box. The allowance of one frame in a
+  answer is not used: its trials failed on a single control frame the
+  box rightly consumed, which put it at 17.9 Gb/s in one run and 41
+  in another on the same box (#832, since fixed). The allowance of one frame in a
   hundred million, written on 2026-12-20, is gone.
 - The generator's own port discarding what the box sent it read as
   the box's loss. Its discards are read around each run and any is a
@@ -460,6 +467,24 @@ What the generator set, measured before the rates were chosen:
   box's own half of this).
 - It sends upstream for two seconds into sessions it has released;
   the run stops traffic before it ends the test.
+- Its two ports share one PCIe 3.0 slot, and cannot take a burst at
+  line rate on both. The run therefore starts its traffic when every
+  session is up (osvbng #891). The box holds its workers for each
+  change of a session, up to 0.7 ms, and drops nothing: its rings
+  keep what arrives and it sends that at line rate out of both ports.
+  The generator's card discards what it cannot write to its host, and
+  the suite read it as a lossy case in about half the runs. Measured
+  2026-12-26: sessions coming up under traffic, 50 to 6,600 frames
+  discarded a run and all within the first three seconds of 300;
+  traffic after the sessions, none; 200 sessions restarted under
+  traffic, 2,100 to 2,200; the streams of 200 sessions stopped and
+  started with the box's sessions left alone, none; the workers held
+  4 ms at a time by hand with no session changing, 33,000 a port. The
+  generator's CPUs kept out of their sleep states made it six times
+  fewer and not none.
+- What its receive threads are too late for is not a port's discard.
+  BNG Blaster 1.3.0 counts it (`rx-hw-missed` in its report) and the
+  suite fails a run that has any, naming the generator.
 
 What the suite found on its first day: osvbng #715, a peer's ZLB
 padded by the card dropped as malformed, each LAC tunnel standing
