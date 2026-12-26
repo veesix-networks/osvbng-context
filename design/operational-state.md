@@ -350,10 +350,21 @@ created and, for each:
   first report they are not in use and absent. The audit leaves are
   absent until the first audit of the association. The agent reports
   after every live Apply batch (whose generation is the applied one,
-  refused entities or not; the mirror lags behind it until they
-  converge) and after a retry converges (the mirror's generation
-  applied when nothing is left pending), beside association, epoch
-  change and adoption (UPS-15), so the drift leaves follow placement.
+  refused entities or not) and after a retry converges (the mirror's
+  generation applied when nothing is left pending), beside
+  association, epoch change and adoption (UPS-15), so the drift
+  leaves follow placement. The mirror's generation is the one it has
+  been brought to: the highest an entity was written at, or the
+  applied generation when that is later (osvbng #965). A deletion
+  writes no record to take a generation from, and a batch is applied
+  only once it was mirrored, so the applied generation carries its
+  deletions. Counted from the puts alone it stayed below the applied
+  generation for good once subscribers had left, on a user plane that
+  was converged, and a retry that converged then set the applied
+  generation back to it. The two are equal on a converged user plane
+  and the mirror is ahead only while a batch is mirrored and not yet
+  applied; what is refused is `refused-entities`, not a gap between
+  them.
   `desired-generation` (#229; Brandon, 2026-10-25) is the shard's SCi
   generation, the newest Apply the server journaled for any UP of the
   shard: what every associated UP is being driven towards, read beside
