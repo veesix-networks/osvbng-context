@@ -37,6 +37,15 @@ next one refused is a process that has exited.
    the bgpd it replaces still runs. The kernel closes a dying process's files
    before the process is gone, and the restart now comes that early: a killed
    bgpd taken for a running one would lose its Forwarding State bit.
+5. The agent knows a bgpd's restart by its process. It held a member connected
+   through one only when a poll had seen bgpd gone, and a bgpd that is back in
+   0.4 s is never seen gone: the member was reported isolated, its group moved,
+   and 4.7 s of upstream were lost (tests/52-evpn-access, one run of five). Now
+   the read that meets another process starts the hold of ADR 0038 point 11,
+   when that process was started with `-K`, forwarding preserved. A bgpd that
+   follows a dead zebra has no `-K`: its routes are gone, nothing is held, and a
+   hold already begun ends. The hold ends when every instance is back, where the
+   first one used to end it for all.
 
 ## Consequences
 
@@ -52,6 +61,7 @@ next one refused is a process that has exited.
 | RDR-1 | A bgpd that dies is restarted at its death | open | osvbng tests/68-l3vpn-pppoe, tests/69-l3vpn-l2tp |
 | RDR-2 | A zebra that dies brings the phased restart at its death | open | osvbng tests/68-l3vpn-pppoe, tests/69-l3vpn-l2tp |
 | RDR-3 | A bgpd that was killed still claims its forwarding preserved | open | osvbng tests/12-routing |
+| RDR-4 | A bgpd's restart under graceful restart moves no group, however fast it is | open | osvbng `TestABgpdReplacedBetweenTwoReadsIsARestart`, tests/52-evpn-access |
 
 ## Alternatives considered
 
