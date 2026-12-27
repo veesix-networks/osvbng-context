@@ -685,10 +685,26 @@ answer: one definition, two reports.
   runs at (5 s), which is what finds a session lost with no route
   leaving the table. Once every instance has converged a full
   table's churn asks for nothing.
-- A show that cannot be run (a loaded box, a daemon restarting) is
-  not an answer: the last one stands, as the daemon watch holds its
-  set. Output that is not JSON, a daemon that is not running, is no
-  neighbor.
+- A show that cannot be run and does not say why (a loaded box, a
+  timeout) is not an answer: the last one stands, as the daemon watch
+  holds its set. Output that is not JSON is no neighbor, and so is
+  vtysh saying the daemon is not running, with that as the reason. A
+  bgpd whose forwarding was preserved is the one exception, held
+  through its restart (below). Until 2026-12-27 vtysh's "is not
+  running", which comes with a failed exit, was taken for a show that
+  could not be run, and the read from before the daemon died stood
+  (osvbng #830).
+- A table that loses its last dynamic route has its instance's
+  neighbors read again before the instance is connected: what was
+  read before is forgotten at that event, for that instance and for
+  the VRFs the default instance feeds when the table is its own. A
+  zebra that is killed takes every route with it and the one that
+  follows puts FRR's own static routes back first, which the kernel
+  marks above RTPROT_STATIC and the tracker counts as it counts
+  linux-cp's dynamic source: on tests/13 the table looked connected
+  on a blackhole route 0.87 s after it emptied, eight seconds before
+  OSPF had a neighbor, the member reported its group UP on the old
+  read for 26 ms, and the CP moved the group onto it and off again.
 - An agent that just started has read nothing and reports its
   instances not connected with that reason for the moment the first
   read takes. FRR was left running (ADR 0038 point 10), so the answer
