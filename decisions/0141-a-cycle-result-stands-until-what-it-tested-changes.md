@@ -1,6 +1,6 @@
 # ADR 0141 - A release cycle's result stands until what it tested changes
 
-- Status: Proposed
+- Status: Accepted (Brandon, 2026-12-28)
 - Date: 2026-12-28
 - Deciders: Brandon
 
