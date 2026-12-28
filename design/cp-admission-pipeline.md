@@ -37,7 +37,17 @@ the journal is the only way state moves.
    group, otherwise to the candidate whose active member is active
    for the fewest sessions, weighted by `max-sessions` when every
    candidate's active advertises it, ties by group name; no candidate
-   refuses the admission by name. Runs before the first reply because
+   refuses the admission by name. A member's `max-sessions` is also
+   a gate (osvbng #1002): a user plane holds that many sessions of one
+   kind and refuses the next, so a subscriber admitted past it had its
+   address and nothing forwarding for it. Place refuses a subscriber
+   with no session when any member of its placement, a backup member
+   included since it holds the entity too, already holds that many of
+   the frontend's kind, counting the subscribers on their way (the
+   pending placements, kept for every circuit for this) but not the
+   key's own; the refusal is counted `place-refused` and names the
+   member. The count is by member and entity kind, kept as the load
+   is and made again for a new view. Runs before the first reply because
    the PADO carries the group's virtual MAC and the OFFER its gateway,
    so AAA has no say in it. Output: the group, written into the
    admission record and the session context. The reply leaves from the
