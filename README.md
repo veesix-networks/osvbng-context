@@ -178,6 +178,7 @@ row here in the same change.
 | [0140](decisions/0140-a-dead-routing-daemon-is-restarted-by-its-death.md) | Accepted: watchfrr restarts a daemon when it sees it dead and not at its next poll, up to five seconds later (osvbng #820): osvbng-frr's first patch, no option and no constant added; a daemon that keeps dying is still held back by FRR's retry interval; amends 0117 point 2 and 0038 point 11 |
 | [0141](decisions/0141-a-cycle-result-stands-until-what-it-tested-changes.md) | A release cycle's result stands until what it tested changes (osvbng #1007): a suite's or a leg's result is a record of the product's tree and the suite's own files, kept in the repository; `make release-cycle` runs what has no passing record, a change to the product voids every record as now, and the ratchet merges the profiles of the records | Accepted |
 | [0142](decisions/0142-a-convergence-read-follows-its-request-at-once.md) | A convergence read follows its request at once (osvbng #1012): the one second the routing driver held between two reads of a converged instance is gone, and the requests that arrive while a read runs are one read; takes "at most one a second" out of ADR 0067 point 6 | Accepted |
+| [0143](decisions/0143-a-member-with-no-zebra-is-connected-nowhere.md) | A member with no zebra is connected nowhere (osvbng #981): an instance on a member whose zebra is not running is not connected, whatever its table and its neighbours say, so a group does not rest on a routing stack that can install nothing; amends ADR 0066 point 2 | Accepted |
 
 ## Design
 

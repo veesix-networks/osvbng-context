@@ -668,6 +668,13 @@ instance is not connected is its `detail`, naming each protocol that
 has not converged. `NetworkInstanceStatus.healthy` carries the same
 answer: one definition, two reports.
 
+A member whose zebra is not running is connected nowhere, whatever
+its table and its neighbours say (ADR 0143, osvbng #981): the kernel
+keeps the routes it had and ospfd and bgpd keep their neighbours
+while watchfrr waits to restart a zebra that died twice, and the
+member said ready through all of it. The driver takes it from its
+read of the daemons, and the reason is "zebra is not running".
+
 - What an instance waits for is read from the entities the driver
   holds (`dynamicProtocols`): an OSPF or OSPFv3 process in the VRF, a
   BGP process with at least one neighbor of its own. A BGP process
