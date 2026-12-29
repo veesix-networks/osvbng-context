@@ -155,13 +155,13 @@ missing or a backoff that has to say what it protects (rule 15):
 | `agent.Retry` backoff | the second and later relaunch in a row | a backoff on a failing loop; never before a first attempt |
 | `launchTimeout` | giving up on a VPP that never binds its socket | a give-up bound, not on the path of a restart that works |
 | `livenessInterval`, 3 s | a VPP whose pid is unknown, a region replaced | no event exists; not how a death is found any more |
-| `waitExit`, 50 ms poll | the operator's restart waiting for the pid to be reaped | the operator's own action; a pidfd does not say reaped |
+| `waitExit` | the operator's restart waiting for the stopped VPP to end | the process's own event since osvbng #1012, a pidfd as a death's is: ended is enough, reaped is not needed, and a 50 ms poll of the pid was here before, which also took a zombie for a VPP still running |
 | `Agent.RetryInterval`, 2 s | entities the restore's passes left pending | **to fix**: a pending entity is retried when what it waits for exists, an event the driver has |
 | `frr` `daemonsEvery`, 5 s, and `readGap` | reading the protocols' neighbours, which ends a member's NOT_READY | **to fix**: FRR pushes nothing (ADR 0038 point 8), so the read that finds a neighbour heard from comes on a kernel route event or on this period; a session that survived moves no route, so a member's return to READY can wait up to 5 s past the neighbour's message. It needs an event from the daemons, which is a decision of its own (BMP, a log, a hook) |
 | `frr` `grRestartTime` | how long a local bgpd restart is held as connected | the restart time FRR advertises to its peers, a protocol timer |
 | linux-cp `sync_attempt_delay_ms`, `sync_batch_delay_ms` | a synchronization after a socket error | the error's storm; not on a requested one (patch 0015) |
 | `lacpTickInterval`, 1 s | a partner that stops answering on a link that stays up | LACP's own state, read; the link's event is acted on at once |
-| `kernelnet` `WatchRetry` | subscribing to netlink again after it failed | a backoff on a failing loop |
+| `kernelnet` `WatchRetry` | subscribing to netlink again after a subscription could not be taken | a backoff on a failing loop. A subscription that was up and that the kernel dropped is taken again at once (osvbng #1012); every drop waited this pause first before |
 
 ## The lab case (DRI-10)
 
