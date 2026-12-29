@@ -378,7 +378,16 @@ generations live.
   and one that reached it before is what the release gives back.
   Without it a late first-round vote was granted after the release
   of a short second round and held the voter for a whole lease with
-  no candidate behind it.
+  no candidate behind it. A takeover includes two syncs of the local
+  voter's disk, one a round, and the round waits for them: with the
+  other box dead the majority is the local voter and the witness, so
+  the local answer cannot be done without, and its term must be on
+  disk first (CPP-6). Measured on a lab node (osvbng #971): 6.4 ms a
+  sync at the median and 21 ms at most, beside rounds RetryPeriod
+  apart and a lease that must run out, both the operator's; on a
+  busy disk a round took 0.8 to 1.5 s (osvbng #782). Bounding the
+  wait would end a round sooner and no takeover sooner, since the
+  next round needs the same sync, so the round is left as it is.
 - `internal/cp/replica/pair.go`: the `Pair` candidate over three
   `VoteClient`s (the local voter called in process, the two others by
   gRPC with a deadline of RetryPeriod), `Acquire`, `Renew`, `Release`,
