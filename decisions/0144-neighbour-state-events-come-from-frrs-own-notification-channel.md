@@ -39,9 +39,10 @@ netlink, as they do today (ADR 0038 point 8).
 2. **The notification** says which neighbour, its new state, and its
    VRF where the protocol has one. Every change of state is sent and
    the subscriber filters. BGP also sends End-of-RIB sent and received
-   per address family, since a neighbour
-   counts as converged only with both (ADR 0066 point 2). Names follow the IETF models where one exists.
-   Each YANG module holds the notification and no configuration.
+   per address family, since a neighbour counts as converged only with
+   both (ADR 0066 point 2). Names follow the IETF models where one
+   exists. Each YANG module holds the notification and no
+   configuration.
 3. **An event is a reason to read, never the answer.** A subscriber of
    ours reads the neighbours again on each event and decides from the
    read, as the driver does today. Events are not counted or kept as
