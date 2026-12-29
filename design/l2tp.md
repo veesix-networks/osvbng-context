@@ -1874,7 +1874,18 @@ chose is fixed here as the channel's behaviour:
   or is a ZLB sent 100 ms after the message it answers when nothing
   is queued. The delay is a constant of the component: rfc2661 5.8
   states none, and it only bounds how long a piggyback is waited
-  for.
+  for. It is not waited at all once the peer cannot send: the
+  in-order message that makes as many unacknowledged as the Receive
+  Window Size we advertised is acknowledged at once, since 5.8 has
+  the peer "wait for an acknowledgment that advances the window
+  before sending new control messages" (osvbng #964: a window of a
+  LAC's ICCNs, which we answer with nothing, waited the whole delay
+  with the peer's window shut, one window every 100 ms a tunnel;
+  50,000 calls over four tunnels came up at 450 a second with the
+  change against 384 without). The count starts over with every
+  acknowledgement that leaves. A peer still in its slow start is
+  stopped by fewer, which the channel cannot see, and waits for the
+  piggyback as before.
 - Hello is queued after `hello-interval` with no control message
   received from the peer (ADR 0070 point 4). It carries Session ID
   0 in its header (L2TP-140) and is acknowledged like any message.
