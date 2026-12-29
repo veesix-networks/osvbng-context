@@ -1,6 +1,6 @@
 # ADR 0144 - Neighbour state events come from FRR's own notification channel
 
-- Status: Proposed (osvbng #1030)
+- Status: Accepted (Brandon, 2026-12-29, osvbng #1030)
 - Date: 2026-12-29
 - Deciders: Brandon
 
