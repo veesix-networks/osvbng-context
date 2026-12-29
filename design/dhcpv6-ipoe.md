@@ -666,10 +666,16 @@ ADR 0040 points 4 to 7.
   Information Refresh Time (21.23). SOL_MAX_RT and INF_MAX_RT are not
   sent (a MAY, no leaf; DH6-171, DH6-172 recorded as not sent).
 - `Datagram` wraps a message in UDP and IPv6 for the IP-up inject: the
-  UDP checksum over the pseudo-header, hop limit 64, source the
-  circuit's IPv6 gateway (the unnumbered loopback's address, DH4-12's
-  twin), destination the client's source address, ports 547 to 546
-  (7.2; DH6-130, DH6-219, DH6-220). The UP builds the Ethernet header
+  UDP checksum over the pseudo-header, hop limit 64, destination the
+  client's source address, ports 547 to 546 (7.2; DH6-130, DH6-219,
+  DH6-220). The source is `Delivery.ReplySource`: the group's
+  link-local for a link-local destination, the address the circuit's
+  Router Advertisements come from, and the circuit's IPv6 gateway
+  (the unnumbered loopback's address) for a leased address (ADR 0145)
+  and on a port in no group. It was the global gateway for every
+  reply, as DH4-12's twin, until osvbng #1041: a CPE's firewall may
+  accept DHCPv6 from fe80::/10 alone (MikroTik's default rule), and
+  such a client was given nothing. The UP builds the Ethernet header
   from the client MAC and its own identity (#202's routed inject).
 - `DUID` renders the server identity: DUID-EN, type 2, enterprise
   66471, the profile's `server-duid` as the identifier (11.3; ADR 0040
@@ -983,8 +989,10 @@ MAC the CP can name (the port MAC is the UP's), so a Relay-forward on
 it is dropped and counted `relay dropped: no link-local source, port
 <port> is in no resilience group` (rule 8a); the operator link-local
 leaf on the group of ADR 0041 point 4 stays the deferred remedy. A
-bare client message (no LDRA) is answered from the gateway's global
-address as SERVER does today, under every mode.
+bare client message (no LDRA) is answered from that same link-local
+when its source is link-local, under every mode, and from the
+gateway's global address on a port in no group (osvbng #1041,
+`Delivery.ReplySource`).
 
 #### Client to server (`relay6`)
 
