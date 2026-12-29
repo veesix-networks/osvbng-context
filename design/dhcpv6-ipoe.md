@@ -177,16 +177,24 @@ MAC, `VNET_BUFFER_F_LOCALLY_ORIGINATED` set. Counted per group per
 thread as the ARP replies are (`na_replied`, `na_dropped_backup`),
 summed for the dump and the CLI.
 
-The echo answered from a subscriber's link-local source is the one
-recorded limit: VPP's echo responder answers a request to the
-gateway's link-local from the subscriber's link-local only if it can
-route the reply to that link-local, which on a circuit whose NAs are
-dropped it cannot; a request from the subscriber's global address, or
-to the global gateway, is answered through the session's route. The
-client's link-local is held "never for a lookup" (ADR 0042 point 1),
-so no route is installed for it here; the day a CPE's ping of its
-router's link-local matters, a /128 in the circuit's link-local FIB
-with the session's DPO is the shape, one FIB entry per session.
+An echo from a subscriber's link-local to the gateway's link-local is
+answered through the session (osvbng #1043). VPP's echo responder
+looks the reply's destination up in the receiving circuit's
+link-local table, where fe80::/10 is a glean: it solicited the client,
+whose advertisement is dropped as every ND from a subscriber is, so
+the reply never left. That was the one recorded limit here until a
+CPE's ping of its router's link-local mattered: one whose WAN holds a
+link-local alone has no other source to test its default router from,
+and pfSense and OPNsense monitor that gateway. bng_ipoe now installs a
+/128 for the client's link-local in the circuit's link-local table
+with the session's DPO, one entry a session, so the reply leaves with
+the session's rewrite. The client's link-local is still held "never
+for a lookup" of forwarded traffic (ADR 0042 point 1): the entry is in
+no routed table, and the upstream filter does not read it. Two
+sessions of one circuit that name the same link-local share nothing:
+the first holds the entry. A request from the subscriber's global
+address, or to the global gateway, was always answered through the
+session's route.
 
 #### The RA sender (`bng_srg_ra.c`)
 
