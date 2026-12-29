@@ -1,4 +1,4 @@
-# ADR 0144 - Routing events come from FRR's own notification channel
+# ADR 0144 - Neighbour state events come from FRR's own notification channel
 
 - Status: Proposed (osvbng #1030)
 - Date: 2026-12-29
@@ -25,9 +25,11 @@ notification, and it reaches no mgmtd client.
 
 ## Decision
 
-**When osvbng needs a routing event from FRR, it takes it from mgmtd's
-notification channel, and the daemons that do not publish there are
-made to by patches written for FRR first.**
+**When osvbng needs to be told that a routing neighbour changed state,
+it takes that from mgmtd's notification channel, and the daemons that
+do not publish there are made to by patches written for FRR first.**
+This is neighbour state only. Route changes come from the kernel over
+netlink, as they do today (ADR 0038 point 8).
 
 1. **The daemons**: isisd, ospfd, ospf6d, bgpd, bfdd and ldpd. Each
    becomes a back end for notifications only. It registers no
@@ -37,7 +39,8 @@ made to by patches written for FRR first.**
 2. **The notification** says which neighbour, its new state, and its
    VRF where the protocol has one. Every change of state is sent and
    the subscriber filters. BGP also sends End-of-RIB sent and received
-   per address family. Names follow the IETF models where one exists.
+   per address family, since a neighbour
+   counts as converged only with both (ADR 0066 point 2). Names follow the IETF models where one exists.
    Each YANG module holds the notification and no configuration.
 3. **An event is a reason to read, never the answer.** A subscriber of
    ours reads the neighbours again on each event and decides from the
