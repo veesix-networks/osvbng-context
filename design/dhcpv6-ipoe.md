@@ -1007,8 +1007,16 @@ In this order, each step counted when it drops:
 2. **Validation (16.x; DH6-32 to DH6-44, DH6-223).** `Validate` runs
    on the innermost message with the mode: a unicast client message
    is dropped (16; a relay "SHOULD NOT accept unicast messages from
-   clients", DH6-223), one addressed to the upstream server included,
-   which the user plane hands over instead of routing (DH6-473); the identifiers per message type as SERVER
+   clients", DH6-223), with one exception under RELAY (ADR 0145): a
+   Request, Renew, Release or Decline addressed to one of the
+   circuit's own servers, which the user plane hands over instead of
+   routing (DH6-473), is forwarded as a multicast one is, since
+   dropped it reaches nobody and a Release would leave the session
+   until its lease ends. Its peer-address is the datagram's source,
+   the leased address, and the session's next hop stays the
+   link-local it was bound with. Inside a PPP session the same message
+   is taken from a source that is not the peer's link-local and
+   relayed with the link's peer as the peer-address. The identifiers per message type as SERVER
    checks them, except that under RELAY a Server Identifier that is
    not ours is forwarded, not dropped (19.1.1: a relay forwards "a
    recognized message type for which it is not the intended target";
@@ -1769,7 +1777,7 @@ reason, and a Reconfigure row is deferred with ADR 0040 point 5.
 | DH6-171, DH6-172 | SOL_MAX_RT and INF_MAX_RT not sent | recorded |
 | DH6-180, DH6-181 | client-only DNS rule; Prefix Exclude not implemented | n/a, the note |
 | DH6-222 | a unicast client message dropped and counted | `TestValidationDrops`; tests/15 "A Unicast Solicit Is Dropped" |
-| DH6-473 | a session's datagram to UDP 547 handed to the control plane whatever its destination (bng_ipoe's `bng_ipoe_is_dhcp6` in bng-ipoe-input6, counted `dhcp_punt`; bng_pppoe's and bng_l2tp's in-band rule), dropped there by `validate` | tests/14 "A Relayed Client Sent The Server Unicast Option Is Unanswered By Unicast And Rebinds Through The Relay"; `TestRelay6ValidatesByMode` |
+| DH6-473 | a session's datagram to UDP 547 handed to the control plane whatever its destination (bng_ipoe's `bng_ipoe_is_dhcp6` in bng-ipoe-input6, counted `dhcp_punt`; bng_pppoe's and bng_l2tp's in-band rule), forwarded there under RELAY when it is one of the four addressed to the circuit's server (ADR 0145) and dropped by `validate` otherwise | tests/14 "A Relayed Client Sent The Server Unicast Option Renews And Releases Through The Relay"; `TestRelay6ValidatesByMode` |
 | DH6-223, DH6-224 | the relay's rules | #204 |
 | DH6-198 to DH6-203 | one IA_NA and one IA_PD per key with configurable counts refused by the model | n/a, ADR 0040 point 7 (one prefix per session, the model TR-459 draws; the limit is the model) |
 | DH6-204, DH6-205 | the PD arm's lifetimes updated at every Reply, expired on the valid lifetime, released on the Release | `TestIpv6PoolAllocatesAndRestores`, `TestExpiredArmsNarrowOrEnd`, `TestReleaseAndDecline` |
@@ -1818,7 +1826,7 @@ named so.
 | DH6-190, DH6-191 | Subscriber-ID when the format is set, forwarded and not read | `TestRelayForwardCarriesTheGatewayAndOurOptions`; tests/14 "Our Remote-Id And Subscriber-Id Are Inserted From Portable Variables" |
 | DH6-192 to DH6-195 | RSOO not implemented: none inserted, the server rules unneeded | recorded |
 | DH6-213 | Active Leasequery | deferred (the handover's list) |
-| DH6-223 | a unicast client message dropped under every mode | `TestRelay6ValidatesByMode` |
+| DH6-223 | a unicast client message dropped under every mode, but for the four a relay forwards to one of its own servers (ADR 0145) | `TestRelay6ValidatesByMode`, `TestValidationDrops`; `TestRelay6ForwardsAMessageUnicastToOneOfItsServers`, `TestAMessageUnicastToTheRelaysServerInsideAPppoeSessionIsForwarded`; tests/14 "A Relayed Client Sent The Server Unicast Option Renews And Releases Through The Relay" |
 | DH6-231, DH6-233 | a subscriber's unsolicited NAs counted and dropped, no punt | tests/15 "A Subscriber's Unsolicited NA Is Counted And Dropped Without A Punt" |
 | DH6-234 | the zero link-address ignored, the link the circuit's | `TestLdraIsTerminatedUnderServerAndNestedUnderRelay`; tests/16 "LDRA Sessions Come Online Under SERVER, RELAY And PROXY" |
 | DH6-235, DH6-236, DH6-238, DH6-241, DH6-243 to DH6-258 | the LDRA's own rules | n/a, the note |
