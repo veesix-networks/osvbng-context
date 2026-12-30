@@ -399,3 +399,47 @@ Restart timer; one that answers ours does not wait.
 Consequences: an LNS call's link opens when the session is applied,
 not a Restart timer later.
 
+
+## Amendment (Brandon, 2026-12-30, osvbng #1044): the link's router answers for its link-local
+
+A session has no interface (point 6 gives its RA to a state that needs
+none), so the link-local the LNS's Router Advertisements come from is
+no address of the user plane's. A packet for it that left a tunnel
+went on to `ip6-input` and was looked up in the link-local table of
+the port the tunnel arrived on, a glean: the user plane solicited on
+the core link for a subscriber's address, and a subscriber's ping of
+its default router was answered from no source (measured on
+tests/46-l2tp-lns with xl2tpd and pppd: 3 of 3 lost from the peer's
+link-local, 2 of 2 from its address, seven solicitations sent on the
+core port). A CPE whose WAN holds a link-local alone, or one that
+monitors its gateway there, saw its IPv6 gateway down while it
+forwarded. A Neighbor Solicitation for that address went the same way.
+
+1. **Everything for a link-local goes where the Router Solicitation
+   goes.** The decap hands every inner packet whose destination is a
+   link-local unicast address, and a Neighbor Solicitation to a
+   multicast group, to `bng-srg-l2tp-rs`, as point 24 has it hand the
+   Router Solicitation. None of it is forwarded, policed or counted as
+   the session's traffic. A packet with a global source now pays one
+   test of its destination for this, on the header line its source
+   check has read; the measured cost is in the pull request.
+2. **The link's router answers two more messages.** An Echo Request to
+   the link's link-local (rfc4443 4.2) and a Neighbor Solicitation
+   whose target it is (rfc4861 7.2.4, with no Target Link-Layer
+   Address option, as on a PPPoE link), on the main thread, written
+   over the request and sent back into the session it came out of.
+   Anything else for a link-local is dropped and counted: a PPP link
+   has no third node.
+3. **Their limit is one subscriber's too** (point 25). Ten a second a
+   session a thread, a budget of their own beside the solicitation's
+   one, dropped on the worker past it.
+4. **A backup member answers neither**, as it answers no solicitation.
+
+Rejected: an interface for the LNS's links that holds the link-local,
+with a route to each peer's link-local on it as bng_ipoe and bng_pppoe
+have in a circuit's table (osvbng #1043). It brings back the interface
+point 6 and bng_l2tp's design did without, costs a FIB entry a
+session, and puts every subscriber of the LNS in one link-local table,
+where two CPEs that form the same link-local collide and the second
+is not answered. Answering in the session the request arrived in needs
+no route and has no such collision.
