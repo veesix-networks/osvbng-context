@@ -2830,6 +2830,21 @@ session's IPv6 was SLAAC from the RA the member sends by itself.
   option in the solicitation is not read. A solicitation from the
   unspecified address is answered the same way (L2TP-V6-6); the
   plugin keeps no neighbour cache.
+- **The link's link-local** (ADR 0087's amendment of 2026-12-30,
+  osvbng #1044). The address the link's RAs come from is no address
+  of the user plane's, a session having no interface, so nothing of
+  VPP's answers for it. The decap's `rs` exit therefore takes every
+  inner packet for a link-local unicast address, whatever its source,
+  and a Neighbor Solicitation to a multicast group, and
+  `bng-srg-l2tp-rs` holds an Echo Request (rfc4443 4.1: code 0, its
+  checksum, one buffer) and a Neighbor Solicitation (rfc4861 7.1.1) to
+  their own validity and to ten a second a session a thread. On the
+  main thread `bng_srg_ra_l2tp_answer` writes the Echo Reply or the
+  Neighbor Advertisement over the request, from the group's
+  link-local, and hands it to `bng-l2tp-cp-encap` for the session it
+  came from. Anything else for a link-local is dropped and counted.
+  Before, such a packet went on to `ip6-input` and was solicited for
+  on the core port.
 - **No limit is wider than a session** (ADR 0087 point 25). The
   floor and the intake limit are per session; the only shared
   things are the hand-off queue, whose overflow is counted, and the
