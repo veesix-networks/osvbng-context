@@ -66,6 +66,11 @@ and its defects, the upstream server oracle, and the exit suite.
   2.2 server operation (echo the whole option in every reply, last
   option, never in overloaded fields, be prepared for it in unicast
   messages), 3.1 circuit id, 3.2 remote id.
+- rfc6842 (the client identifier option in server replies, which
+  updates rfc2131): section 3. Read on 2026-12-30 (osvbng #1047): the
+  first pass held rfc2131 alone and returned no client identifier.
+- rfc951 (BOOTP): section 3, the packet format, for the 300 octet
+  message rfc1542 2.1's consistency check names.
 - rfc3442 (classless static route option 121): sections 2 to 4,
   fetched into the corpus for this note because v0's unnumbered
   point-to-point address model delivers the default route with it;
@@ -293,6 +298,8 @@ Read for step 5 (relay and proxy), 2026-10-23:
 | DH4-62 | A relayed or proxied session projects the same session entity to every member; a switchover changes neither giaddr nor the server identifier the client holds nor what the upstream server sees; a transaction in flight at the switchover costs one client retransmission | ADR 0021; RS-6, RS-9; phase1 plan step 5 | done | tests/14-dhcp-relay-proxy "Switchover To up2 Keeps Every Relayed And Proxied Session And Renewals Follow", "Switchover Back To up1" (sessions-flapped 0, no NAK across either move) |
 | DH4-63 | Under relay and proxy the upstream allocates: a Framed-IP-Address or Framed-Pool from AAA is not enforced, it is logged and counted as a conflict, and the session's address is the ACK's yiaddr; the relay inserts no requested-address hint | rfc3527 1; rfc1542 4.1.1; rule 8a | done | TestFramedAddressIsCountedAndTheUpstreamsKept; tests/14-dhcp-relay-proxy "Proxied Sessions Hold The Gateway As Their Server And The Capped Client Lease" (acc1:400's Framed-IP-Address counted, Kea's address kept) |
 | DH4-64 | Per configured server the forwards, replies, timeouts and the instant of the last reply are counters and state leaves; a server that answers nothing is visible, never silently skipped | v0 DHCP_RELAY_PROXY.md (show dhcp relay); rfc1542 4.1.1 | done | TestPerServerCountersAndTimeouts; tests/14-dhcp-relay-proxy "With kea1 Stopped A New Session Comes Up Through kea2" |
+| DH4-65 | A client identifier option present in a client's message MUST be returned unaltered in the server's OFFER, ACK and NAK, and MUST NOT be sent to a client that sent none; a client silently discards a reply whose identifier is not its own | rfc6842 3 (updates rfc2131 4.3.1 Table 3) | done | TestBuildReturnsTheClientIdentifierTheClientSent; under RELAY and PROXY a server's reply is passed on as the server wrote it, so the option there is the upstream's to return |
+| DH4-66 | No DHCPv4 message leaves shorter than a BOOTP message of 300 octets, built or relayed, toward a client or a server: receivers SHOULD check for it and MUST discard a message that fails the check; the fill is pad options after the end option. The check itself is still not applied to what we receive (DH4-36) | rfc951 3; rfc1542 2.1; rfc2132 3.2 | done | TestNoMessageLeavesShorterThanABootpMessage |
 
 ## Options the spec leaves open, and the choice
 
