@@ -192,7 +192,10 @@ the session's rewrite. The client's link-local is still held "never
 for a lookup" of forwarded traffic (ADR 0042 point 1): the entry is in
 no routed table, and the upstream filter does not read it. Two
 sessions of one circuit that name the same link-local share nothing:
-the first holds the entry. A request from the subscriber's global
+the first holds the entry. bng_pppoe does the same for a peer's
+link-local inside a PPPoE session, where a glean solicits a neighbour
+no PPP link has and a WAN with a link-local alone is the usual client.
+A request from the subscriber's global
 address, or to the global gateway, was always answered through the
 session's route.
 
