@@ -69,10 +69,13 @@ own af_packet has always held a virtual MAC.
   devices that is load the card would have shed; the notice and the
   show command are how an operator learns it and gives the card room
   (fewer MACs on the VF's host, a trusted VF, another card).
-- A port that is admin down when its group activates is made
-  promiscuous when it starts, where the device's answer is not read.
-  A device that refuses there is the gap ADR 0052 point 10 closed,
-  left open for that one order of events and named here.
+- A port that is admin down when its group activates was, as first
+  built, made promiscuous when it started, where the device's answer
+  is not read. Closed on 2026-12-31 (osvbng-vpp #98): the device is
+  asked when the mode is set, whether the port is up or down, since
+  ethdev keeps a stopped port's setting and replays it at its start.
+  Measured on an 82599 virtual function, which has no unicast
+  promiscuous mode: asked while down, it is not believed promiscuous.
 
 ## Alternatives considered
 
