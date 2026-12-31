@@ -42,7 +42,8 @@ meets first was the one that does less and cannot grow.
 2. **A configuration that says otherwise is refused at commit**, with
    the circuit, pool or port named and the group it lacks:
    - a circuit whose port, on a user plane that holds it, is no
-     logical port of a group there;
+     logical port of a group there (a port with no circuit on it, a
+     core port, is not asked);
    - an address pool, a prefix pool or a NAT pool bound to no group;
    - an L2TP tunnel group or an L2 gateway circuit outside one.
    The first also settles a member leaving: a user plane committed out
@@ -73,8 +74,11 @@ meets first was the one that does less and cannot grow.
   address with no service on one circuit shape.
 - Rule 10 has no exception left to carry: a feature's behaviour with
   the group Backup here and Active elsewhere is its only behaviour.
-- TR-459 6.7.6 lets a logical port belong to no SGRP; osvbng is
-  stricter than the standard here, by choice, and says so.
+- The rule is about a port that carries a circuit, and nothing else.
+  A core port has no circuit on it and is in no group, as before:
+  uplinks, loopbacks and core interfaces are untouched. TR-459 lets a
+  port that carries subscriber sessions sit outside an SGRP; osvbng no
+  longer does, by choice, and says so.
 
 ## Alternatives considered
 
