@@ -40,16 +40,29 @@ meets first was the one that does less and cannot grow.
    one member, so one user plane and two are the same configuration
    and the same code path, and going from one to two adds a member.
 2. **A configuration that says otherwise is refused at commit**, with
-   the circuit, pool or port named and the group it lacks:
-   - a circuit whose port, on a user plane that holds it, is no
-     logical port of a group there (a port with no circuit on it, a
-     core port, is not asked);
-   - an address pool, a prefix pool or a NAT pool bound to no group;
-   - an L2TP tunnel group or an L2 gateway circuit outside one.
-   The first also settles a member leaving: a user plane committed out
-   of a group while it still holds the group's port with circuits on
-   it is such a configuration, so the port or the circuits leave in
-   the same commit.
+   the circuit and the port named and what to add: a circuit whose
+   port, on a user plane that holds it, is no logical port of a group
+   there (a port with no circuit on it, a core port, is not asked).
+   That one rule reaches every feature, since each of them serves
+   through a circuit:
+   - IPoE and PPPoE circuits, the circuits a LAC serves, the L2
+     gateway's lines and a translator's inside circuits ride a port;
+   - a circuit inside a VXLAN terminator is in the terminator's group
+     and an LNS tunnel group's circuit names its one group, both
+     already required (ADR 0091, ADR 0069).
+   It also settles a member leaving: a user plane committed out of a
+   group while it still holds the group's port with circuits on it is
+   such a configuration, so the port or the circuits leave in the same
+   commit.
+
+   **A pool's group stays optional.** An address pool, a prefix pool
+   and a NAT pool may name a group, which is then what advertises the
+   pool and what the pool's instance must run BGP for on every member.
+   A pool that names none is advertised by nothing of ours, for an
+   operator who routes it statically. That is no standalone mode: the
+   sessions that draw from the pool are on circuits, and every circuit
+   is in a group. Requiring the binding would require BGP of a box
+   that has none.
 3. **A box that updates with such a configuration does not serve it.**
    Nothing is kept alive in the mode that is gone. The release's notes
    say under "Before you update" to add the group first, which is a
@@ -58,11 +71,10 @@ meets first was the one that does less and cannot grow.
    restart and never after.
 4. **The check is the port's, made once.** The access module's
    verifier walks the circuits and asks of each (user plane, port)
-   pair that holds one whether a group lists it. The modules that own
-   pools and tunnel groups check their own binding. The branches for
-   "no group" stay until they are unreachable in every test and are
-   then removed as dead code, module by module, each removal its own
-   change.
+   pair that holds one whether a group lists it. The branches for
+   "no group" in the pipeline, the frontends and the pool chooser are
+   removed with it, since no committed configuration reaches them: a
+   session's placement is its group's and nothing else.
 
 ## Consequences
 
