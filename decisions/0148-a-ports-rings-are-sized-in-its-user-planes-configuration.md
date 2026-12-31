@@ -1,8 +1,9 @@
 # ADR 0148 - A port's rings are sized in its user plane's configuration
 
-- Status: Proposed (the two places, the leaf names and the unchanged
-  defaults are Brandon's, 2026-12-30 in session; points 3 to 5 are how
-  that is made to work and wait for him to read them)
+- Status: Accepted (the two places, the leaf names and the unchanged
+  defaults are Brandon's, 2026-12-30 in session; points 3 to 5, the
+  sizes a ring may have, the refusal on a port with no ring of its own
+  and the cut to the card's largest, he accepted on 2026-12-31)
 - Date: 2026-12-30
 - Deciders: Brandon
 
