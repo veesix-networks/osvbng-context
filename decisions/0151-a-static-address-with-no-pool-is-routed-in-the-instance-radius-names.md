@@ -1,10 +1,10 @@
 # ADR 0151 - A static address with no pool is routed in the instance RADIUS names
 
-- Status: Accepted (Brandon, 2027-01-02 in session, on osvbng #1076:
+- Status: Accepted (Brandon, 2027-01-01 in session, on osvbng #1076:
   a pool is what a resilience group advertises, not a condition of an
   address RADIUS gave, and the per-session route is what advertises
   such an address)
-- Date: 2027-01-02
+- Date: 2027-01-01
 - Deciders: Brandon
 - Amends: ADR 0124 (point 2: a session with no pool)
 
