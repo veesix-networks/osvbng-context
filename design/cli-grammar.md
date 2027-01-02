@@ -22,7 +22,7 @@ what it closes.
 | A list's keys, read with a limit | osvbng `api/proto/osvbng/mi/v1`, `internal/cp/mi` | YCLI-10 | open |
 | The shell: the line editor, the prompt, edit modes, a script on standard input | osvbng `internal/cli/shell.go` | YCLI-5, ADR 0121 points 4 and 5 | open |
 | Completion for bash | osvbng `internal/cli/complete.go` (`completion bash`) | YCLI-5 | open |
-| A show of a large list is bounded | osvbng `internal/cli/show.go`, the CP's Get | YCLI-9 | open, shaped by YCLI-12 |
+| A show of a large list is bounded | osvbng `internal/cp/config` (`EntryLister`), `internal/cp/gnmi/rows.go` (the mi service's `Rows`), `internal/cli/show.go` (`pages`, `-where`, `-all`) | YCLI-9 | done (osvbng #785) |
 | No show that pauses forwarding without a confirmation | osvbng `internal/cp/show.go`, `internal/cli/show.go` | YCLI-11 | open |
 | Every action of the model as a command: `request` | osvbng `internal/cli/request.go`; `TestEveryActionIsRequestedByItsWords`, `TestRequest`; tests/73 and tests/74 | YCLI-2, ADR 0121's third amendment | done (osvbng #768) |
 | Packs of aliases: install, list, show, remove, the expansion before the resolver | osvbng `internal/cli/pack.go`; `TestAPackIsInstalledKeptAndUsed`, `TestTwoPacksThatGiveOneWordAreRefused`, `TestAPackIsCheckedBeforeItIsKept`; tests/27 | ADR 0121's fourth amendment | done (osvbng #771) |
@@ -250,14 +250,130 @@ settled when this piece is built, against the rows above: the test is
 the same three shows in tests/55 at 50,000 sessions, and a wave
 started while they run.
 
-What is already settled: a user plane's shows are the list in
-`internal/cp/show.go` (`Shows`), relayed as the dataplane answers
-them, and `show runtime`, the one known to stop the workers for as
-long as it runs, is not among them. What each of the others costs the
-workers has not been read and is read with this piece. YCLI-11 is kept by making that a property the list
-states: each show says whether it pauses forwarding, a test fails a
-show added without saying, and the CLI refuses one that does without
-`-acknowledge`.
+### As built (osvbng #785)
+
+The profile first, as asked above. A synthetic 50,000 IPoE sessions
+behind the real provider, tree and encoder, on the dev box:
+
+| Step in the CP | Time | Allocated | Held when the step ends |
+| --- | --- | --- | --- |
+| Providers fill the state tree | 650 to 740 ms | about 1.2 GB | about 200 MiB |
+| The tree encoded to a value | 194 ms | 520 MiB | 92 MiB |
+| The value marshalled to JSON | 194 ms | 536 MiB | 70 MiB, a 25 MB answer |
+
+The three are alive together until the answer is sent, about 370 MiB,
+and the runtime lets the heap double before it collects: that is the
+480 MiB a show of the hardware run. The fill is two thirds of the
+time and of the allocation, and more than half its CPU is the
+collector. Two causes inside it were cheap. `SessionID` built a string
+replacer on every call, 9 KB a row and a punt (fixed, osvbng #1105).
+The merge copies a path for every leaf, about a third of the fill's
+allocation; that is the configuration tree's own code and was left,
+since the CLI no longer fills a large list whole.
+
+What was built, and where it differs from the shape above:
+
+- **The ranged read is a listing, not an `after` and a `limit`.** A
+  provider that pages a list implements `config.EntryLister`: the key
+  of every entry, in order, with nothing rendered. The reader then
+  makes a read narrowed to a page of those entries, which every
+  provider under the list already serves (a read of one entry is as
+  old as the contract). So one method on one provider pages the
+  subscribers, and the block providers of each access protocol and of
+  NAT are untouched. Listing 50,000 ids is 10 ms and 28 MiB, once a
+  read; a provider asked `after` a key would sort its sessions for
+  every page.
+- **The re-export pass runs once an assembly.** A read narrowed to
+  an entry re-exported the configuration above the list each time: a
+  read of one subscriber cost five times its own state. An assembly
+  of several prefixes now renders each anchor once. (A page no longer
+  goes through an assembly at all, below.)
+- **`Rows(path, where, limit)` has no `columns`.** The CP fills an
+  entry whole whatever is printed, so leaving leaves out of the page
+  saves part of the encoding of a page and nothing else. The field
+  is an addition if a reader needs it.
+- **A page is 500 entries.** An entry that went between the
+  listing and its page is left out. A list no provider pages is read
+  whole through the assembly, once, and cut into pages.
+- **The CLI prints the first 1,000 rows** and a line under them: how
+  many the list holds, and that `-where <leaf> <value>` narrows it
+  and `-all` prints every row. They are flags, as `-over` is, and not
+  the words `where` and `all` of the sketch above: a word after a
+  list is a key's value in the grammar, and an instance may be named
+  `all`.
+- **`-where` is one leaf and one value**, equal or, with a final
+  `*`, a prefix, applied in the CP a page at a time. The CP still
+  fills every entry to test it: narrowing costs the list's CPU and a
+  page's memory.
+- **Only the list that is read is bounded.** A list inside another's
+  entries is read with its parent, whole, and `-where` is refused
+  there. A tree of a container above a large list is still one Get.
+- **A CP without `Rows`** answers `Unimplemented` and the CLI reads
+  the list with one Get, as before.
+
+That much made a first screen cost a page and held the CP's memory
+flat, and on hardware the show was still slow: 1.09 s for the first
+screen at 5,000 sessions and 1.15 s at 50,000, with the CP spending
+0.29 to 0.61 CPU-seconds on a thousand rows, and 10 s and 20
+CPU-seconds for every row of 50,000. Three causes were found under
+it, each by a profile, and each is fixed.
+
+- **The schema was built forty-one times at every start.** The
+  loader asked goyang for each module's entry through
+  `Modules.GetModule`, which runs `Process` again on every call:
+  the entry cache is dropped and every module converted anew. With
+  forty modules, 300 ms and 310 MB of allocation before the CLI did
+  anything, `help` included, and as much at every start of the CP.
+  The loader takes the entries the one `Process` made: 29 ms and
+  22 MB. It was most of the first screen's second.
+- **A row went through a tree.** A provider renders an entry as
+  objects; the assembly made a node for every leaf of it and put
+  each value through its type, and the encoder turned the tree back
+  into the objects it had started from, which `encoding/json` then
+  walked by reflection: about 70 KB of garbage a subscriber for 190
+  bytes printed. A page of rows is now the providers' objects
+  themselves (`config.Component.Rows`: the view's writes land in a
+  set of rows in place of a tree), written by an encoder of exactly
+  those shapes (`config.AppendJSON`). A page of 500 went from 9.3 ms
+  and 23 MB to 1.7 ms and 5 MB on the dev box. A value is not put
+  through its leaf's type on this path, so OS-20 is held by State,
+  which gNMI, NETCONF and a show of one entry still read; each
+  provider under the subscriber list has a test that holds its rows
+  to the tree's encoding (`rowsAreTheTree`).
+- **The collector.** With 50,000 sessions the CP holds about 1 GiB,
+  and every cycle marks all of it. The CP's profile over shows of
+  every row at that size had `runtime.gcBgMarkWorker` at 57 percent:
+  the per-row work was flat in the list's size and the rest was the
+  garbage a row made. That is what the two changes above cut, and
+  what is left of a row's cost is the providers building an object
+  for every block of every subscriber, about 18 KB a row, the lease
+  block a quarter of it.
+
+Measured on the lab's hardware (tests/55-scale-mlx5, IPoE, the CLI in
+the CP's container, three shows each):
+
+| Sessions | First screen: wall, CP CPU | Every row: wall, CP CPU | CP resident memory over the six |
+| --- | --- | --- | --- |
+| 5,000, before | 1.09 s, 0.29 s | 1.79 s, 1.35 s | 263 to 299 MiB |
+| 5,000 | 0.24 s, 0.05 s | 0.40 s, 0.32 s | 237 to 271 MiB |
+| 20,000, before | 1.14 s, 0.35 s | 4.45 s, 6.5 s | 481 to 541 MiB |
+| 20,000 | 0.24 s, 0.05 s | 1.06 s, 1.83 s | 429 to 498 MiB |
+| 50,000, before | 1.15 s, 0.61 s | 9.99 s, 20.6 s | 767 to 851 MiB |
+| 50,000 | 0.25 s, 0.07 s | 2.19 s, 4.05 s | 1,110 to 1,149 MiB |
+
+"Before" is the paged read through a tree, the first thing built
+here; main's one Get of 50,000 was 12.5 s, 20.1 CPU-seconds and 1.4
+GiB of growth over three shows. The first screen no longer depends on
+the list. Every row still costs the CP more a row at 50,000 than at
+5,000 (81 against 63 microseconds), which is the collector again.
+tests/55 records both shows and the CP's CPU profile over shows of
+every row at each wave. A wave started while the shows run (YCLI-12)
+is still to take.
+
+What would take a row's cost down again is the provider contract: a
+provider writing a row's leaves straight to the encoder, and only the
+columns asked for, in place of an object a block. It touches every
+provider and is not built.
 
 ## Actions
 
@@ -330,7 +446,8 @@ candidate, as today (GL-15), and the shell says so.
    and `completion bash`.
 3. The shell: the editor, the prompt, edit modes, a script on standard
    input.
-4. The bounded show, after its section is written.
+4. The bounded show, after its section is written. Done (osvbng
+   #785), before the `Keys` RPC and the shell of steps 2 and 3.
 5. The guides' engineer suites, in the token grammar: each guide's
    configuration built a step at a time with detours from a seed, and
    the result compared with the same guide committed whole.
