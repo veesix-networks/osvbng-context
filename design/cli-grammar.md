@@ -370,10 +370,97 @@ tests/55 records both shows and the CP's CPU profile over shows of
 every row at each wave. A wave started while the shows run (YCLI-12)
 is still to take.
 
-What would take a row's cost down again is the provider contract: a
-provider writing a row's leaves straight to the encoder, and only the
-columns asked for, in place of an object a block. It touches every
-provider and is not built.
+### As built (osvbng #1110)
+
+#785 left a show of every row at 2.2 s for 50,000 sessions. The bar
+set for it afterwards is 200 ms (Brandon, 2027-01-02), and what it
+took is a different read, not a faster one of the same kind.
+
+- **The CP sends the table, not the entries.** `Rows` takes `cells`,
+  the `columns` wanted and a `where_column`, and answers with a
+  `header` and pages of text: a line a row, a tab between cells
+  (`config.AppendCell`; a tab, a newline and a backslash inside a cell
+  are escaped). The columns are chosen in the CP by the CLI's own rule
+  (`config.Component.CellColumns`), so a reader needs no schema.
+- **A provider writes a row's leaves from its record.** A provider
+  that can is a `config.CellProvider`: it is asked for the leaves the
+  columns name and hands each row over as string headers and numbers
+  (`config.CellRow`), with no object made. The pipeline answers every
+  leaf directly under a subscriber's state so
+  (`internal/cp/pipeline/state.go`, `contextTextLeaves`, which the
+  tree's rendering reads through as well, so the two cannot differ;
+  `TestTheCoresCellsAreItsEntries`). A column no cell provider answers
+  (a counter) is read through the entries' objects for that read, and
+  the two ways give the same bytes (`TestCellsAreTheEntriesText`).
+- **The pages of a read of every row are rendered at once**
+  (`gnmi.cellsOfEvery`): four readers, each a page of 2,000, sent in
+  the list's order, no more than eight pages rendered and not yet
+  sent. They take the pipeline's lock as readers (`Pipeline.mu` is a
+  `sync.RWMutex` for this one read), so a show holds no other show up
+  and holds a writer up for one row at a time, as before. A read with
+  a limit (the first screen) stays one reader: it is 30 ms.
+- **The CLI prints a page as it arrives and loads no schema to do
+  it** (`internal/cli/cells.go`, `cli.Run` with the schema's loader).
+  A show by a view or a path asks for cells before anything else; a
+  list the CP does not answer so, or a CP from before cells, is read
+  as entries as #785 built it.
+- **A row is kept by its leaf's text as a table prints it** on both
+  reads, so `-where established-at '2027-01-02T*'` is a date.
+
+Where the time was, in the order it was found, each by the CP's
+profile at 50,000 sessions on the lab's hardware:
+
+1. An object a block a row, 18 KB of garbage a row, and the collector
+   marking 1 GiB for it. Gone with the cells.
+2. The CLI building the schema before it asked anything: 95 ms of
+   every command on that hardware. Not built for a show of cells.
+3. Listing: a reference made for each session and a sort of 50,000
+   ids on one core. The ids are now read straight off the index and
+   sorted in four parts.
+4. What was left was memory, not instructions. A session's record is
+   a dozen places nothing else has read since it was established; at
+   that size a lookup of one session in the index was 750 ns and a
+   cell's first read of its string was a miss. One reader spent 110 ms
+   on the rows and the benchmark on the same machine, whose sessions
+   sit together in memory, 45. Several readers overlap those waits,
+   which is what the four are for.
+
+Two things about the measurement, both learned the slow way:
+
+- **A lab image is not rebuilt by `make lab`.** Two runs measured a CP
+  from before the change they were for, and read as "no difference".
+  `tests/build-images.sh` first, and the profile says which binary it
+  was: a function the change deleted was still in it.
+- **A lab image is built with coverage** (ADR 0027), and its counters
+  are memory every reader writes: the instrumented CP reads 50,000
+  rows in 110 ms where a release build reads them in 79. Figures for
+  a reader are taken on an image built without `GOFLAGS=-cover`.
+
+Measured on the lab's hardware (tests/55-scale-mlx5, IPoE, a release
+build, three shows each; "direct" is the CLI run in the CP's network
+namespace with its output discarded, "docker" is `docker exec` in the
+CP's container, where any command at all takes 74 ms):
+
+| Sessions | First screen: direct, docker | Every row: direct, docker | CP CPU for every row |
+| --- | --- | --- | --- |
+| 5,000 | 22 ms, 86 ms | 29 ms, 93 ms | 13 ms |
+| 50,000 | 29 ms, 93 ms | 79 ms (82 at most), 159 ms (168 at most) | 128 ms |
+
+The CP's resident memory was 1,103 MiB before the six shows at 50,000
+and 1,104 after. Of the 79 ms, about 20 is the CLI starting and
+connecting, about 30 the listing and the four readers, and the rest
+the CLI laying 9 MB out and the transfer, which overlap the readers.
+
+Not built, and known:
+
+- A show of a container above the list is still one Get.
+- A show by the model's words resolves them through the schema first,
+  so it pays the schema's 95 ms before the same read.
+- A wave started while the shows run (YCLI-12) is still to take.
+- The CP's tick reads every session and lease whether or not anything
+  is due, about 6 percent of a core at 50,000 idle sessions and more
+  than the shows cost (osvbng #1111). A show that meets it waits for
+  it, which is the spread between a show's mean and its slowest.
 
 ## Actions
 
