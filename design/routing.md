@@ -259,6 +259,11 @@ setting loading linux_cp and linux_nl with `default netns` and
   kernel table N to VPP table N). The numbering skips the kernel's 253
   to 255, and a new VPP life takes the table the kernel's VRF device
   already has, since the device outlives VPP.
+- An id longer than the 15 bytes Linux gives a device's name keeps
+  its device apart (ADR 0152, `kernelnet.VrfDevice`): the device is
+  `_vrf<table>` with the id as its alias, the listing of VRF devices
+  is by VRF id, and the FRR driver names the VRF to FRR by the device
+  and reports it by the id.
 - The pair is made after the table binding and before the addresses
   and the admin state: lcp-sync copies to the tap only what changes on
   a paired interface. A pair added to an interface that already holds
