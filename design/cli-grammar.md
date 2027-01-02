@@ -283,18 +283,18 @@ What was built, and where it differs from the shape above:
   NAT are untouched. Listing 50,000 ids is 10 ms and 28 MiB, once a
   read; a provider asked `after` a key would sort its sessions for
   every page.
-- **The re-export pass runs once a page.** A read narrowed to an
-  entry re-exported the configuration above the list each time: a
-  read of one subscriber cost five times its own state, and every
-  row read in pages took 2.6 s where the one Get took 1.1. An
-  assembly now renders each anchor once.
+- **The re-export pass runs once an assembly.** A read narrowed to
+  an entry re-exported the configuration above the list each time: a
+  read of one subscriber cost five times its own state. An assembly
+  of several prefixes now renders each anchor once. (A page no longer
+  goes through an assembly at all, below.)
 - **`Rows(path, where, limit)` has no `columns`.** The CP fills an
   entry whole whatever is printed, so leaving leaves out of the page
   saves part of the encoding of a page and nothing else. The field
   is an addition if a reader needs it.
-- **A page is 500 entries, encoded an entry at a time** by its own
-  path, since a provider may fill more than it was asked. An entry
-  that went between the listing and its page is left out.
+- **A page is 500 entries.** An entry that went between the
+  listing and its page is left out. A list no provider pages is read
+  whole through the assembly, once, and cut into pages.
 - **The CLI prints the first 1,000 rows** and a line under them: how
   many the list holds, and that `-where <leaf> <value>` narrows it
   and `-all` prints every row. They are flags, as `-over` is, and not
