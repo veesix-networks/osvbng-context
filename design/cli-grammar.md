@@ -311,31 +311,69 @@ What was built, and where it differs from the shape above:
 - **A CP without `Rows`** answers `Unimplemented` and the CLI reads
   the list with one Get, as before.
 
-Measured. The same 50,000 on the dev box, the CP's steps alone:
+That much made a first screen cost a page and held the CP's memory
+flat, and on hardware the show was still slow: 1.09 s for the first
+screen at 5,000 sessions and 1.15 s at 50,000, with the CP spending
+0.29 to 0.61 CPU-seconds on a thousand rows, and 10 s and 20
+CPU-seconds for every row of 50,000. Three causes were found under
+it, each by a profile, and each is fixed.
 
-| Read | Time | Held when it ends |
-| --- | --- | --- |
-| The whole list in one Get | about 1,130 ms | about 370 MiB |
-| The first 1,000 rows, paged | 28 ms, 10 of them the listing | a page |
-| Every row, paged | 1,078 ms | about 3 MiB |
+- **The schema was built forty-one times at every start.** The
+  loader asked goyang for each module's entry through
+  `Modules.GetModule`, which runs `Process` again on every call:
+  the entry cache is dropped and every module converted anew. With
+  forty modules, 300 ms and 310 MB of allocation before the CLI did
+  anything, `help` included, and as much at every start of the CP.
+  The loader takes the entries the one `Process` made: 29 ms and
+  22 MB. It was most of the first screen's second.
+- **A row went through a tree.** A provider renders an entry as
+  objects; the assembly made a node for every leaf of it and put
+  each value through its type, and the encoder turned the tree back
+  into the objects it had started from, which `encoding/json` then
+  walked by reflection: about 70 KB of garbage a subscriber for 190
+  bytes printed. A page of rows is now the providers' objects
+  themselves (`config.Component.Rows`: the view's writes land in a
+  set of rows in place of a tree), written by an encoder of exactly
+  those shapes (`config.AppendJSON`). A page of 500 went from 9.3 ms
+  and 23 MB to 1.7 ms and 5 MB on the dev box. A value is not put
+  through its leaf's type on this path, so OS-20 is held by State,
+  which gNMI, NETCONF and a show of one entry still read; each
+  provider under the subscriber list has a test that holds its rows
+  to the tree's encoding (`rowsAreTheTree`).
+- **The collector.** With 50,000 sessions the CP holds about 1 GiB,
+  and every cycle marks all of it. The CP's profile over shows of
+  every row at that size had `runtime.gcBgMarkWorker` at 57 percent:
+  the per-row work was flat in the list's size and the rest was the
+  garbage a row made. That is what the two changes above cut, and
+  what is left of a row's cost is the providers building an object
+  for every block of every subscriber, about 18 KB a row, the lease
+  block a quarter of it.
 
-On a lab node with 4,000 sessions up (tests/19-reconnect-storm, the
-CLI in the CP's container, three shows each): the first screen 0.26
-CPU-seconds in the CP and 1.09 s of wall time, every row 0.95
-CPU-seconds and 1.52 s, and the CP's resident memory 303 MiB before
-and after. tests/55 records both at every wave (`show` in
-scale-results.json, `first-screen` and `all`); the read at 50,000 on
-hardware, and a wave started while the shows run (YCLI-12), are still
-to take.
+Measured on the lab's hardware (tests/55-scale-mlx5, IPoE, the CLI in
+the CP's container, three shows each):
 
-What is already settled: a user plane's shows are the list in
-`internal/cp/show.go` (`Shows`), relayed as the dataplane answers
-them, and `show runtime`, the one known to stop the workers for as
-long as it runs, is not among them. What each of the others costs the
-workers has not been read and is read with this piece. YCLI-11 is kept by making that a property the list
-states: each show says whether it pauses forwarding, a test fails a
-show added without saying, and the CLI refuses one that does without
-`-acknowledge`.
+| Sessions | First screen: wall, CP CPU | Every row: wall, CP CPU | CP resident memory over the six |
+| --- | --- | --- | --- |
+| 5,000, before | 1.09 s, 0.29 s | 1.79 s, 1.35 s | 263 to 299 MiB |
+| 5,000 | 0.24 s, 0.05 s | 0.40 s, 0.32 s | 237 to 271 MiB |
+| 20,000, before | 1.14 s, 0.35 s | 4.45 s, 6.5 s | 481 to 541 MiB |
+| 20,000 | 0.24 s, 0.05 s | 1.06 s, 1.83 s | 429 to 498 MiB |
+| 50,000, before | 1.15 s, 0.61 s | 9.99 s, 20.6 s | 767 to 851 MiB |
+| 50,000 | 0.25 s, 0.07 s | 2.19 s, 4.05 s | 1,110 to 1,149 MiB |
+
+"Before" is the paged read through a tree, the first thing built
+here; main's one Get of 50,000 was 12.5 s, 20.1 CPU-seconds and 1.4
+GiB of growth over three shows. The first screen no longer depends on
+the list. Every row still costs the CP more a row at 50,000 than at
+5,000 (81 against 63 microseconds), which is the collector again.
+tests/55 records both shows and the CP's CPU profile over shows of
+every row at each wave. A wave started while the shows run (YCLI-12)
+is still to take.
+
+What would take a row's cost down again is the provider contract: a
+provider writing a row's leaves straight to the encoder, and only the
+columns asked for, in place of an object a block. It touches every
+provider and is not built.
 
 ## Actions
 
