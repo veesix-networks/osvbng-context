@@ -22,7 +22,7 @@ what it closes.
 | A list's keys, read with a limit | osvbng `api/proto/osvbng/mi/v1`, `internal/cp/mi` | YCLI-10 | open |
 | The shell: the line editor, the prompt, edit modes, a script on standard input | osvbng `internal/cli/shell.go` | YCLI-5, ADR 0121 points 4 and 5 | open |
 | Completion for bash | osvbng `internal/cli/complete.go` (`completion bash`) | YCLI-5 | open |
-| A show of a large list is bounded | osvbng `internal/cli/show.go`, the CP's Get | YCLI-9 | open, shaped by YCLI-12 |
+| A show of a large list is bounded | osvbng `internal/cp/config` (`EntryLister`), `internal/cp/gnmi/rows.go` (the mi service's `Rows`), `internal/cli/show.go` (`pages`, `-where`, `-all`) | YCLI-9 | done (osvbng #785) |
 | No show that pauses forwarding without a confirmation | osvbng `internal/cp/show.go`, `internal/cli/show.go` | YCLI-11 | open |
 | Every action of the model as a command: `request` | osvbng `internal/cli/request.go`; `TestEveryActionIsRequestedByItsWords`, `TestRequest`; tests/73 and tests/74 | YCLI-2, ADR 0121's third amendment | done (osvbng #768) |
 | Packs of aliases: install, list, show, remove, the expansion before the resolver | osvbng `internal/cli/pack.go`; `TestAPackIsInstalledKeptAndUsed`, `TestTwoPacksThatGiveOneWordAreRefused`, `TestAPackIsCheckedBeforeItIsKept`; tests/27 | ADR 0121's fourth amendment | done (osvbng #771) |
@@ -250,6 +250,84 @@ settled when this piece is built, against the rows above: the test is
 the same three shows in tests/55 at 50,000 sessions, and a wave
 started while they run.
 
+### As built (osvbng #785)
+
+The profile first, as asked above. A synthetic 50,000 IPoE sessions
+behind the real provider, tree and encoder, on the dev box:
+
+| Step in the CP | Time | Allocated | Held when the step ends |
+| --- | --- | --- | --- |
+| Providers fill the state tree | 650 to 740 ms | about 1.2 GB | about 200 MiB |
+| The tree encoded to a value | 194 ms | 520 MiB | 92 MiB |
+| The value marshalled to JSON | 194 ms | 536 MiB | 70 MiB, a 25 MB answer |
+
+The three are alive together until the answer is sent, about 370 MiB,
+and the runtime lets the heap double before it collects: that is the
+480 MiB a show of the hardware run. The fill is two thirds of the
+time and of the allocation, and more than half its CPU is the
+collector. Two causes inside it were cheap. `SessionID` built a string
+replacer on every call, 9 KB a row and a punt (fixed, osvbng #1105).
+The merge copies a path for every leaf, about a third of the fill's
+allocation; that is the configuration tree's own code and was left,
+since the CLI no longer fills a large list whole.
+
+What was built, and where it differs from the shape above:
+
+- **The ranged read is a listing, not an `after` and a `limit`.** A
+  provider that pages a list implements `config.EntryLister`: the key
+  of every entry, in order, with nothing rendered. The reader then
+  makes a read narrowed to a page of those entries, which every
+  provider under the list already serves (a read of one entry is as
+  old as the contract). So one method on one provider pages the
+  subscribers, and the block providers of each access protocol and of
+  NAT are untouched. Listing 50,000 ids is 10 ms and 28 MiB, once a
+  read; a provider asked `after` a key would sort its sessions for
+  every page.
+- **The re-export pass runs once a page.** A read narrowed to an
+  entry re-exported the configuration above the list each time: a
+  read of one subscriber cost five times its own state, and every
+  row read in pages took 2.6 s where the one Get took 1.1. An
+  assembly now renders each anchor once.
+- **`Rows(path, where, limit)` has no `columns`.** The CP fills an
+  entry whole whatever is printed, so leaving leaves out of the page
+  saves part of the encoding of a page and nothing else. The field
+  is an addition if a reader needs it.
+- **A page is 500 entries, encoded an entry at a time** by its own
+  path, since a provider may fill more than it was asked. An entry
+  that went between the listing and its page is left out.
+- **The CLI prints the first 1,000 rows** and a line under them: how
+  many the list holds, and that `-where <leaf> <value>` narrows it
+  and `-all` prints every row. They are flags, as `-over` is, and not
+  the words `where` and `all` of the sketch above: a word after a
+  list is a key's value in the grammar, and an instance may be named
+  `all`.
+- **`-where` is one leaf and one value**, equal or, with a final
+  `*`, a prefix, applied in the CP a page at a time. The CP still
+  fills every entry to test it: narrowing costs the list's CPU and a
+  page's memory.
+- **Only the list that is read is bounded.** A list inside another's
+  entries is read with its parent, whole, and `-where` is refused
+  there. A tree of a container above a large list is still one Get.
+- **A CP without `Rows`** answers `Unimplemented` and the CLI reads
+  the list with one Get, as before.
+
+Measured. The same 50,000 on the dev box, the CP's steps alone:
+
+| Read | Time | Held when it ends |
+| --- | --- | --- |
+| The whole list in one Get | about 1,130 ms | about 370 MiB |
+| The first 1,000 rows, paged | 28 ms, 10 of them the listing | a page |
+| Every row, paged | 1,078 ms | about 3 MiB |
+
+On a lab node with 4,000 sessions up (tests/19-reconnect-storm, the
+CLI in the CP's container, three shows each): the first screen 0.26
+CPU-seconds in the CP and 1.09 s of wall time, every row 0.95
+CPU-seconds and 1.52 s, and the CP's resident memory 303 MiB before
+and after. tests/55 records both at every wave (`show` in
+scale-results.json, `first-screen` and `all`); the read at 50,000 on
+hardware, and a wave started while the shows run (YCLI-12), are still
+to take.
+
 What is already settled: a user plane's shows are the list in
 `internal/cp/show.go` (`Shows`), relayed as the dataplane answers
 them, and `show runtime`, the one known to stop the workers for as
@@ -330,7 +408,8 @@ candidate, as today (GL-15), and the shell says so.
    and `completion bash`.
 3. The shell: the editor, the prompt, edit modes, a script on standard
    input.
-4. The bounded show, after its section is written.
+4. The bounded show, after its section is written. Done (osvbng
+   #785), before the `Keys` RPC and the shell of steps 2 and 3.
 5. The guides' engineer suites, in the token grammar: each guide's
    configuration built a step at a time with detours from a seed, and
    the result compared with the same guide committed whole.
