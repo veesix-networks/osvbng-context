@@ -113,6 +113,23 @@ routes live while its source is still checked in its circuit's table.
   - `plugins/cgnat/cgnat_in2out.c` line 291 and its header: the node
     keys on the table the session's input node selected,
     `sw_if_index[VLIB_TX]`.
+  - `plugins/bng_pppoe/bng_pppoe_input.c`, header, lines 14 to 55: a
+    session is looked up by (source MAC, SESSION_ID); "every frame of
+    a session handed off to an L2TP tunnel then goes to
+    bng-l2tp-bridge-encap, whatever its protocol"; for any other
+    session its own IPv4 address is compared directly and only "on a
+    mismatch" is the source resolved in the session's table; LCP
+    echoes are answered in the node and everything else of PPP
+    control is punted; an IPv6 UDP datagram to port 547 is punted
+    "whatever the session's state", the in-band DHCPv6.
+- osvbng at 19593214f, for the two cases added on 2027-01-02:
+  docs/config/aaa.md, "Tunnel attributes": "With a usable tunnel set,
+  the address attributes above are ignored."
+  `internal/cp/pipeline/dynauth.go`, `Change` (line 322 on): every
+  check runs before anything is written, and a session whose frontend
+  takes no change is refused with `ErrUnchangeable`. What a CoA does
+  today with a handed-off session was not followed further and is the
+  design's to read.
 - Vendor documentation, read as search summaries of the vendors' own
   pages on 2027-01-02 and not yet page by page (see "Oracles and real
   equipment").
@@ -130,7 +147,7 @@ feature. Each is a requirement Brandon set in the grilling session of
 | FWDI-3 | A packet arriving in the address instance for a session forwarded elsewhere is dropped and counted, never delivered | ADR 0153 point 2 | open | - |
 | FWDI-4 | The session's DHCPv4 and DHCPv6 keep renewing as before while it is forwarded elsewhere, in server, relay and proxy mode, so its address is never free for another subscriber | ADR 0153 point 1; ipoe relay.go 212, relay6.go 233; bng_ipoe_input.c header 35 to 38 | open | - |
 | FWDI-5 | The session's gateway answers ARP, ND and ICMP echo while the session is forwarded elsewhere | ADR 0153 point 6 | open | - |
-| FWDI-6 | A service profile leaf names the forwarding instance; a CoA that selects a profile moves a live session, and an Accept that selects it admits the session already moved | ADR 0153 point 3 | open | - |
+| FWDI-6 | The service profile leaf `forwarding-network-instance` names the forwarding instance; a CoA that selects a profile moves a live session, and an Accept that selects it admits the session already moved | ADR 0153 point 3 | open | - |
 | FWDI-7 | Veesix-Forwarding-Instance (13) in an Accept or a CoA sets the session's forwarding instance over its profile's; the name of the session's address instance puts it back | ADR 0153 point 3 | open | - |
 | FWDI-8 | A forwarding instance the configuration does not hold is refused: a CoA is NAKed with Error-Cause 407, a login is rejected, both counted and logged | ADR 0153 point 5; rfc5176 3.5 | open | - |
 | FWDI-9 | A forwarding instance that a member UP of the session's resilience group does not hold is refused the same way | ADR 0153 point 5 | open | - |
@@ -147,6 +164,11 @@ feature. Each is a requirement Brandon set in the grilling session of
 | FWDI-20 | A source that is a framed route's or inside the delegated prefix is still accepted as the session's while it is forwarded elsewhere, for IPoE, PPPoE and an L2TP LNS | ADR 0038 point 4; bng_ipoe_input.c 433 to 442; bng_pppoe_input.c 516, 643; bng_l2tp_input.c 618, 744 | open | - |
 | FWDI-21 | IPoE, PPPoE and L2TP LNS sessions, IPv4 and IPv6, all move; none is refused by protocol | ADR 0153 point 9; rule 9 | open | - |
 | FWDI-22 | Accounting is unbroken by the move: no Stop and no Start, the session's counters continue | ADR 0153 point 1 | open | - |
+| FWDI-23 | A PPP session is not renegotiated by the move: no LCP, IPCP or IPv6CP exchange is started, and its in-band DHCPv6 and router advertisements go on | ADR 0153 point 9; bng_pppoe_input.c header 29 to 55 | open | - |
+| FWDI-24 | An echo request to the address IPCP gave as ours is answered while the session is forwarded elsewhere | ADR 0153 point 6 | open | - |
+| FWDI-25 | A CoA that asks for a forwarding instance, by the attribute or by a profile whose leaf names one, for a session handed off to an L2TP tunnel is NAKed and changes nothing of the session | ADR 0153 point 11; rfc5176 3.5 | open | - |
+| FWDI-26 | An Accept that carries a usable tunnel and a forwarding instance hands the session off with no forwarding instance, counted and logged | ADR 0153 point 11; docs/config/aaa.md "Tunnel attributes" | open | - |
+| FWDI-27 | A session whose IPv4 address, IPv6 address, delegated prefix and framed routes all came from RADIUS is moved and put back as one with pool addresses, at login and by CoA, with Veesix-Network-Instance and Veesix-Forwarding-Instance in one Accept | ADR 0153 point 12; ADR 0151 | open | - |
 
 ## Options the spec leaves open, and the choice
 
@@ -208,7 +230,10 @@ design document owes, found while reading for this note.
    the session by its id and check only a non-address source in
    `decap_fib_index`, which they also forward with. They need the two
    roles apart whichever candidate IPoE takes.
-2. **The gateway (FWDI-5).** Not measured. ARP and ND are answered
+2. **The gateway (FWDI-5, FWDI-24).** Not measured, for IPoE or for
+   the address a PPP session has as ours from IPCP. Whether a router
+   solicitation over PPP and its advertisement are touched by the
+   table change is not verified either (FWDI-23). ARP and ND are answered
    before the lookup; an echo request to the gateway address is
    looked up in the forwarding table, where that address is not
    local. The design measures it first and then chooses between a
@@ -346,7 +371,12 @@ delegated prefix and a framed route:
   exchange;
 - a login whose Accept names the walled profile comes up walled;
 - the refusals of FWDI-8 to FWDI-11, each a NAK or a rejected login
-  with its counter.
+  with its counter;
+- the same move with every address of the session returned by
+  RADIUS, a static IPv4 address with no pool among them (FWDI-27);
+- a PPPoE session handed off to an LNS: the CoA is NAKed and the
+  session is untouched, and a login whose Accept names both a tunnel
+  and a forwarding instance is handed off (FWDI-25, FWDI-26).
 
 Unit tests for each ledger row in the package that owns it, and each
 plugin's own test of an upsert that changes the table.
