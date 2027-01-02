@@ -53,8 +53,10 @@ the device's own table on that user plane.**
    is not in the CP's state and differs between the members of a
    group. The contract is unchanged: every entity names the VRF by
    its id.
-4. **The device carries the id as its alias**, set in the request
-   that makes it. A device outlives VPP and the agent, and the alias
+4. **The device carries the id as its alias**, set by the request
+   after the one that makes it, since Linux takes no alias at a
+   device's creation; a device found without one is given it when its
+   VRF is next asserted. A device outlives VPP and the agent, and the alias
    is how both drivers find whose it is afterwards: the dataplane
    driver to give the VRF its table back (ADR 0038 point 7), the
    routing driver to name it to FRR. The listing of VRF devices is
